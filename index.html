@@ -315,7 +315,9 @@ async function enrich(m){if(m.manual||(m.backdrop!==undefined&&m.overview))retur
 async function paintHero(m,i){const n=++paintN;
   $('#dots').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',j===i));
   await enrich(m);if(n!==paintN)return;
-  $('#hbg').style.background=(m.backdrop?`url(${IMG}w1280${m.backdrop}) 62% 20%/cover no-repeat,`:m.poster?`url(${IMG}w780${m.poster}) 70% 15%/cover no-repeat,`:'')+'radial-gradient(40% 55% at 74% 38%,#c084fccc,transparent 70%),radial-gradient(70% 80% at 85% 55%,#6d28d9,transparent 75%),#170b29';
+  const hbgT='radial-gradient(40% 55% at 74% 38%,#c084fccc,transparent 70%),radial-gradient(70% 80% at 85% 55%,#6d28d9,transparent 75%),#170b29';
+  $('#hbg').style.background=(m.backdrop?`url(${IMG}w1280${m.backdrop}) 50% 30%/cover no-repeat,`:(m.poster&&!m.own)?`url(${IMG}w780${m.poster}) 50% 30%/cover no-repeat,`:'')+hbgT;
+  if(!m.backdrop&&m.own)imgGet(m.key).then(d=>{if(d&&n===paintN)$('#hbg').style.background=`url(data:image/jpeg;base64,${d}) 50% 30%/cover no-repeat,`+hbgT;else if(!d&&m.poster&&n===paintN)$('#hbg').style.background=`url(${IMG}w780${m.poster}) 50% 30%/cover no-repeat,`+hbgT});
   $('#hT').textContent=m.title;
   const g=gens(m).filter(x=>x!=='Série').slice(0,2);if(!g.length)g.push(m.type==='tv'?'Série':'Filme');
   const gl=$('#hG');gl.replaceChildren();g.forEach((x,k)=>{if(k)gl.append(el('span','sep','•'));gl.append(el('span','',x))});if(nud(m)&&state.nudity)gl.append(el('span','sep','•'),el('span','nud','Nudez'));
