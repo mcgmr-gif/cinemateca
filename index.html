@@ -110,10 +110,11 @@ button,nav>button,[role="button"]{-webkit-user-select:none;user-select:none}
 button:focus,button:active,nav>button:focus,nav>button:active,[role="button"]:focus,[role="button"]:active{outline:none}
 .dgt{outline:2px dashed var(--c4);outline-offset:3px;border-radius:12px}
 .rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.rc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:5px 5px 9px;border-radius:14px;background:rgba(var(--r9),.55);border:1px solid rgba(var(--r3),.25);cursor:pointer;min-width:0}
-.rcp{position:relative;width:100%}.rcp .pc{width:100%;flex:none}
-.ry{position:absolute;left:5px;bottom:5px;padding:1px 5px;border-radius:6px;background:rgba(var(--r6),.72);color:#fff;font-size:10px;font-weight:700;pointer-events:none}
-.rt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%;text-align:center;font-size:11.5px;line-height:1.25;overflow-wrap:anywhere}.rn{flex:none;white-space:nowrap;font-size:11px;padding:2px 8px}
+.rc{display:flex;flex-direction:column;align-items:center;gap:0;padding:5px 5px 9px;border-radius:16px;background:rgba(var(--r9),.55);border:1px solid rgba(var(--r3),.25);cursor:pointer;min-width:0}
+.rcp{position:relative;width:100%}.rcp .pc{width:100%;flex:none;border-radius:12px 12px 0 0}
+.ry{position:absolute;right:6px;top:6px;padding:1px 7px;border-radius:99px;background:rgba(var(--r6),.92);color:#fff;font-size:9.5px;line-height:1.5;font-weight:700;pointer-events:none}
+.rtb{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;padding:8px 6px;border-radius:0 0 12px 12px;background:rgba(var(--r12),.82)}
+.rt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%;text-align:center;font-size:11.5px;line-height:1.25;overflow-wrap:anywhere}.rn{flex:none;white-space:nowrap;font-size:11px;padding:2px 8px;margin-top:9px}
 html[data-theme="red"]{--c1:#080102;--c2:#ffefef;--c3:#0a0203;--c4:#ff3b44;--c5:#ffe9ea;--c6:#b20710;--c7:#ecd4d6;--c8:#140305;--c9:#370a0d;--c10:#e50914;--c11:#ffd7da;--c12:#f0e1e2;--c13:#ff9ca1;--c14:#c4b0b2;--c15:#3d0b0f;--c16:#2a0709;--c17:#150506;--c18:#ddc3c5;--c19:#d90913;--c20:#cc0812;--c21:#9a060e;--c22:#200608;--c23:#6b040a;--c24:#ffd7da;--c25:#9a7274;--c26:#bc0711;--c27:#3d0b0f;--c28:#1c0507;--r1:188,7,17;--r2:204,8,18;--r3:229,9,20;--r4:255,59,68;--r5:217,9,19;--r6:10,2,3;--r7:178,7,16;--r8:21,5,6;--r9:42,7,9;--r10:28,5,7;--r11:255,156,161;--r12:8,1,2}
 html[data-theme="gold"]{--c1:#090704;--c2:#faf4e1;--c3:#0f0b05;--c4:#e8cf7a;--c5:#f6ecd0;--c6:#9a7418;--c7:#ebe4d5;--c8:#141008;--c9:#382d17;--c10:#d4af37;--c11:#f2e6be;--c12:#efebe2;--c13:#efdc9d;--c14:#c3bdb1;--c15:#3f331a;--c16:#2a2012;--c17:#17110a;--c18:#dcd4c4;--c19:#c6a031;--c20:#b8902b;--c21:#856515;--c22:#211b0e;--c23:#5d4610;--c24:#f2e6be;--c25:#9c8a62;--c26:#a57f1f;--c27:#3f331a;--c28:#1c170c;--r1:165,127,31;--r2:184,144,43;--r3:212,175,55;--r4:232,207,122;--r5:198,160,49;--r6:15,11,5;--r7:154,116,24;--r8:23,17,10;--r9:42,32,18;--r10:29,23,12;--r11:239,220,157;--r12:9,7,4}
 html[data-theme="red"] [fill="#0b0514" i]{fill:#0a0203}
@@ -228,9 +229,9 @@ const paintIcons=root=>root.querySelectorAll('[data-i]').forEach(e=>{e.innerHTML
 /* ---------- conexão (config.js com WORKER_URL) ---------- */
 const C=window.CFG||{},W=(C.WORKER_URL||'').replace(/\/$/,''),IMG='https://image.tmdb.org/t/p/';
 const GMAP={'action & adventure':['Ação','Aventura'],'sci-fi & fantasy':['Ficção científica','Fantasia'],'war & politics':['Guerra'],'kids':['Família'],'thriller':['Suspense'],'música':['Musical'],'cinema tv':[]};
-const RL=x=>(x.genre_ids||[]).some(g=>g===10764||g===10767);
+const RL=x=>(x.genre_ids||[]).some(g=>[10764,10767,10766,10763].includes(g));
 const olderOnly=(ds,type)=>{const seen=new Set();return ds.flatMap(d=>d.results||[]).filter(x=>x.poster_path&&!RL(x)&&!seen.has(x.id)&&seen.add(x.id)).map(x=>norm(x,type)).filter(m=>m.year&&+m.year<YEAR).slice(0,20)};
-const dsc=(t,x)=>api('/discover/'+t,{sort_by:'popularity.desc',include_adult:'false',...(t==='tv'?{without_genres:'10764|10767'}:{}),...x}).then(d=>(d.results||[]).filter(r=>r.poster_path&&!RL(r)).map(r=>norm(r,t))).catch(()=>[]);
+const dsc=(t,x)=>api('/discover/'+t,{sort_by:'popularity.desc',include_adult:'false',...(t==='tv'?{without_genres:'10764|10767|10766|10763'}:{}),...x}).then(d=>(d.results||[]).filter(r=>r.poster_path&&!RL(r)).map(r=>norm(r,t))).catch(()=>[]);
 const mix=(a,b)=>{const o=[];for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i])o.push(a[i]);if(b[i])o.push(b[i])}return o};
 async function lancamentos(){const d1=YEAR+'-01-01',d0=(YEAR-1)+'-01-01',e0=(YEAR-1)+'-12-31';
   const[m1,t1,m0,t0]=await Promise.all([dsc('movie',{'primary_release_date.gte':d1}),dsc('tv',{'first_air_date.gte':d1}),dsc('movie',{'primary_release_date.gte':d0,'primary_release_date.lte':e0}),dsc('tv',{'first_air_date.gte':d0,'first_air_date.lte':e0})]);
@@ -484,38 +485,79 @@ const DD_SEX=/\bsex\b|sex scene|sexual (content|activity)|intercourse|love scene
 const DD_PT={implied:'Sugerida',depicted:'Mostrada',explicit:'Explícita',graphic:'Gráfica',mild:'Leve',moderate:'Moderada',severe:'Intensa',excessive:'Excessiva',brief:'Breve',extreme:'Extrema'};
 /* palavras-chave (em inglês, como vêm da comunidade) usadas nos 3 critérios; ajuste aqui se precisar */
 const RX={
-  male:/\bpenis(es)?\b|male genital|male full[- ]frontal|full[- ]frontal[^.]{0,25}\b(male|man|men|guy)\b|\b(male|man|men|guy)\b[^.]{0,25}full[- ]frontal/,
-  maleNo:/\b(no|not|never|without|n't)\b[^.]{0,30}(penis|genital)/,
-  front:/full[- ]frontal|frontal nudity|\bvagina\b|\bpubic\b|full nudity|(fully|completely|totally|entirely) (nude|naked)|\bbush\b/,
-  notFront:/\b(no|not|never|without|n't)\b[^.]{0,25}(frontal|full nudity|fully nude|fully naked)/,
-  brief:/\b(brief|briefly|quick|quickly|fleeting|glimpse|flash(es|ed)?|split[- ]second|blink)\b/,
-  sexExp:/\b(explicit|graphic|unsimulated|hardcore|porn(ographic)?|oral sex|penetrat\w*|real sex|actual sex)\b/,
+  sexExp:/\b(explicit|graphic|unsimulated|hardcore|porn(ographic)?|real sex|actual sex|penetrat\w*)\b/,
   sexNo:/\b(simulated|implied|fade|off[- ]?screen|clothed|not (very )?(explicit|graphic)|non[- ]explicit|no (explicit|graphic))\b/,
-  sev:/explicit|graphic|unsimulated|excess|extreme/};
+  sev:/explicit|graphic|unsimulated|excess|extreme/,
+  genG:/\bgenitals?\b|\bgenitalia\b|\bprivate parts\b/};
+/* negação por proximidade: "no", "never", "none", "not shown", "blurred"… perto da palavra encontrada anulam só aquela ocorrência */
+const NEGB=/(?:\b(?:no|non|not|never|nor|none|nothing|without|barely|hardly|cannot)\b|n't\b|\b(?:implied|simulated|suggested|clothed|censored|obscured|blurred|pixelated|covered|hidden|off[- ]?screen)\b|\bfades? to black\b|\bcuts? away\b)[^.;!?\n]{0,28}$/;
+const NEGA=/^[^.;!?\n]{0,25}(?:\b(?:not|never)\b|n't\b)\s*(?:be\s+)?(?:shown|visible|seen|explicit|graphic|clear|real|actual)|^[^.;!?\n]{0,18}\b(?:obscured|covered|hidden|blurred|censored|pixelated|implied|simulated|off[- ]?screen|out of frame)\b/;
+const ddHas=(re,s)=>{const g=new RegExp(re.source,'g');let m;while((m=g.exec(s))){const b=s.slice(Math.max(0,m.index-40),m.index).split(/\b(?:but|however|although|though|yet)\b/).pop(),a=s.slice(m.index+m[0].length,m.index+m[0].length+40);if(!NEGB.test(b)&&!NEGA.test(a))return m[0];if(!m[0].length)g.lastIndex++}return false};
+/* categorias monitoradas: [chave, rótulo, expressão, gera selo?] */
+const CATS=[
+  ['genM','Genitais masculinos',/\bpenis(?:es)?\b|\bpenile\b|\bmale genitals?\b|\b(?:his|their)\s+(?:dick|cock|schlong|balls|testicles|junk|manhood|genitals?|privates|private parts)\b|\b(?:dicks|cocks|schlong|testicles|scrotum)\b|\bfull[- ]frontal[^.]{0,30}\b(?:male|man|men|guy|boy|actor)s?\b|\b(?:male|man|men|guy|boy|actor)s?\b[^.]{0,30}\bfull[- ]frontal/,1],
+  ['ere','Ereção',/\berection\b|\bhard[- ]on\b|\bboner\b|\bflaccid\b|\bsemi[- ]erect\b|\berect (?:penis|member)|\bis erect\b/,1],
+  ['genF','Genitais femininos',/\bvagina\b|\bvulva\b|\bpubic\b|\bpubes\b|\blabia\b|\bclitoris\b|\bfemale genitals?\b|\b(?:full|hairy|her) bush\b/,1],
+  ['fro','Nudez frontal completa',/\bfull[- ]frontal\b|\bfrontal nudity\b|\bfull nudity\b|\b(?:fully|completely|totally|entirely) (?:nude|naked)\b/,1],
+  ['oral','Sexo oral',/\boral sex\b|\bblow ?jobs?\b|\bfellatio\b|\bcunnilingus\b|\bgives? (?:him|her) head\b|\bgoing down on\b/,1],
+  ['sei','Seios expostos',/\btopless\b|\bbreasts?\b(?!\s*(?:cancer|feed|milk|pump))|\bnipples?\b|\bboobs?\b/,0]];
+/* tradução fiel por dicionário fixo: o app nunca mostra o comentário em inglês, só o que foi detectado, em português */
+const DD_T=[[/penis|penile/,'pênis'],[/male genital/,'genitais masculinos'],[/dick|cock|schlong|junk|manhood/,'pênis (termo de gíria)'],[/balls|testicles|scrotum/,'testículos'],[/female genital/,'genitais femininos'],[/private parts|privates/,'partes íntimas'],[/genital/,'genitais'],[/flaccid/,'pênis flácido'],[/erection|erect|hard[- ]on|boner/,'ereção'],[/vagina|vulva|labia|clitoris/,'genitais femininos'],[/pubic|pubes|bush/,'pelos pubianos'],[/frontal nudity|full nudity|full[- ]frontal/,'nudez frontal completa'],[/fully|completely|totally|entirely/,'nudez total (totalmente nu/nua)'],[/oral|blow|fellatio|cunnilingus|head|going down/,'sexo oral'],[/topless/,'topless'],[/breast|boob/,'seios'],[/nipple/,'mamilos']];
+const DD_S=[[/unsimulated/,'não simulada'],[/hardcore/,'hardcore'],[/porn/,'pornográfica'],[/real sex|actual sex/,'sexo real'],[/penetrat/,'com penetração'],[/explicit/,'explícita'],[/graphic/,'gráfica']];
+const ddMods=x=>{const m=[];
+  if(/\b(?:brief|briefly|quick|quickly|fleeting|glimpse|flash(?:es|ed)?|split[- ]second|blink)\b/.test(x))m.push('cena breve');
+  if(/\b(?:long|lengthy|extended|prolonged)\b/.test(x))m.push('cena longa');
+  if(/\b(?:lingerie|underwear|see[- ]through|sheer|transparent|bikini)\b/.test(x))m.push('cita roupa íntima ou transparência');
+  if(/\b(?:implied|suggested|off[- ]?screen)\b/.test(x))m.push('cita cena sugerida');
+  return m};
+const ddTipo=x=>ddHas(/\b(?:animated|animation|cartoon|anime|drawn|drawing|illustrated|illustration)\b/,x)?'desenho/animação (não é imagem real)':ddHas(/\b(?:cgi|computer[- ]generated|digital(?:ly)?|vfx|visual effects)\b/,x)?'CGI/efeito digital (não é imagem real)':ddHas(/\b(?:prosthetic|prosthesis|fake|artificial)\b/,x)?'prótese/falso (não é corpo real)':ddHas(/\b(?:puppet|statue|sculpture|mannequin|doll)\b/,x)?'boneco ou estátua (não é ator real)':ddHas(/\b(?:painting|photograph|photo|picture|portrait)\b/,x)?'foto ou pintura dentro do filme':'provavelmente real (nada nos comentários indica desenho, CGI ou prótese)';
+const ddPT=(x,t)=>{const k=DD_T.find(([r])=>r.test(t)),mo=ddMods(x);return 'menção a '+(k?k[1]:'um termo não traduzido')+'; tipo: '+ddTipo(x)+(mo.length?'; '+mo.join('; '):'')};
+const ddSexPT=x=>{const t=ddHas(RX.sexExp,x)||'',k=DD_S.find(([r])=>r.test(t)),mo=ddMods(x);return 'o comentário descreve a cena como '+(k?k[1]:'explícita')+'; tipo: '+ddTipo(x)+(mo.length?'; '+mo.join('; '):'')};
+/* sinais fracos do TMDB (palavras-chave e classificação etária): só indicam suspeita, nunca geram selo */
+const KW_PT=[[/female nudity/,'nudez feminina'],[/male nudity/,'nudez masculina'],[/full frontal/,'nudez frontal completa'],[/topless/,'topless'],[/nudity|nude|naked/,'nudez'],[/sex scene/,'cena de sexo'],[/erotic/,'erótico'],[/softcore/,'softcore'],[/porn/,'pornografia'],[/sexual/,'conteúdo sexual'],[/\bsex\b/,'sexo']];
+const CERT_PT={G:'livre para todos',PG:'com orientação dos pais','PG-13':'não recomendado a menores de 13',R:'restrito: menores de 17 só acompanhados','NC-17':'proibido a menores de 18'};
+const ddTM=mv=>{const kw=[...new Set(((mv&&mv.keywords&&mv.keywords.keywords)||[]).map(k=>String(k.name||'').toLowerCase()).filter(k=>ddKind(k).length&&!/cancer|feed/.test(k)).map(k=>{const f=KW_PT.find(([r])=>r.test(k));return f?f[1]:'nudez ou sexo'}))],rd=((mv&&mv.release_dates&&mv.release_dates.results)||[]).find(r=>r.iso_3166_1==='US'),cert=((rd&&rd.release_dates)||[]).map(x=>String(x.certification||'').trim()).find(Boolean)||'';return{cert,kw}};
+const ddTMLines=tm=>{const l=[];if(!tm)return l;if(tm.kw&&tm.kw.length)l.push('O TMDB tem palavras-chave de nudez ou sexo ('+tm.kw.join(', ')+'): sinal fraco, só indica suspeita.');if(tm.cert)l.push('Classificação etária nos EUA: '+tm.cert+(CERT_PT[tm.cert]?' ('+CERT_PT[tm.cert]+')':'')+'.');return l};
+const ddCut=s=>{s=String(s).replace(/\s+/g,' ').trim();return s.length>130?s.slice(0,127)+'…':s};
 const ddKind=n=>{n=n||'';if(DD_BAD.test(n))return[];const k=[];if(DD_SEX.test(n))k.push('sex');if(DD_NUD.test(n))k.push('nud');return k};
 const ddSev=s=>{const v=s&&s.severity;if(!v||!v.levels||!v.levels.length)return'';let i=-1;
   if(typeof v.verified==='number')i=v.verified-1;else if(typeof v.verified==='string')return v.verified;
   if(i<0||i>=v.levels.length){let mx=0;(v.counts||[]).forEach((c,k)=>{if(c>mx){mx=c;i=k}});if(mx<=0)return''}
   return String(v.levels[i]||'')};
-function ddAnalyze(id,st,rats){
-  const yes=st.filter(s=>ddKind(s.topicName).length&&(s.yesSum||0)>(s.noSum||0)),
+function ddAnalyze(id,st,rats,tm){
+  const kt=st.filter(s=>ddKind(s.topicName).length),
+    yes=kt.filter(s=>(s.yesSum||0)>(s.noSum||0)),
     sx=yes.filter(s=>ddKind(s.topicName).includes('sex')),nd=yes.filter(s=>ddKind(s.topicName).includes('nud')),
     sents=ids=>rats.filter(r=>ids.has(r.topicId)&&!(r.no>r.yes)).flatMap(r=>(String(r.triggerDescription||'')+'. '+String(r.cueDescription||'')).toLowerCase().split(/[.!?;\n]+/)).map(x=>x.trim()).filter(Boolean),
     sexS=sents(new Set(sx.map(s=>s.topicId))),allS=sents(new Set(yes.map(s=>s.topicId))),
     sevOf=a=>a.map(ddSev).join(' ').toLowerCase();
-  const sexHit=!!sx.length&&(RX.sev.test(sevOf(sx))||sexS.some(x=>RX.sexExp.test(x)&&!RX.sexNo.test(x))),
-    maleHit=allS.some(x=>RX.male.test(x)&&!RX.maleNo.test(x)),
-    frontHit=allS.some(x=>RX.front.test(x)&&!RX.notFront.test(x)&&!RX.brief.test(x))||(!!nd.length&&RX.sev.test(sevOf(nd)));
+  const cats={};
+  for(const x of allS){
+    for(const[k,,re]of CATS)if(!cats[k]){const t=ddHas(re,x);if(t)cats[k]=ddPT(x,t)}
+    {const gt=ddHas(RX.genG,x);if(gt){const mc=/\b(?:male|man|men|guy|boy|he|his|him)\b/.test(x),fc=/\b(?:female|woman|women|girl|she|her)\b/.test(x),k=mc&&!fc?'genM':fc&&!mc?'genF':'gen';if(!cats[k])cats[k]=ddPT(x,gt)}}}
+  if(!cats.fro&&nd.length&&RX.sev.test(sevOf(nd)))cats.fro='a comunidade classificou a nudez como explícita ou gráfica';
+  const sxOK=sx.filter(s=>(s.yesSum||0)>=2),sexEv=sexS.find(x=>ddHas(RX.sexExp,x)&&!RX.sexNo.test(x)),
+    sexHit=!!sxOK.length&&(RX.sev.test(sevOf(sxOK))||!!sexEv);
+  const temNudez=!!(sexHit||CATS.some(([k,,,g])=>g&&cats[k])||cats.gen);
+  const conflito=kt.some(s=>{const y=s.yesSum||0,n=s.noSum||0,a=Math.min(y,n),b=Math.max(y,n);return a>=3&&a/b>=0.4}),
+    tot=a=>a.reduce((t,s)=>[t[0]+(s.yesSum||0),t[1]+(s.noSum||0)],[0,0]),
+    sT=tot(kt.filter(s=>ddKind(s.topicName).includes('sex'))),nT=tot(kt.filter(s=>ddKind(s.topicName).includes('nud'))),
+    cNo=!yes.length&&sT[0]===0&&nT[0]===0&&sT[1]>=5&&nT[1]>=5,
+    livre=cNo&&!!tm&&['G','PG','PG-13'].includes(tm.cert)&&!tm.kw.length,
+    estado=temNudez?'selo':conflito?'conflito':(yes.length||(tm&&tm.kw.length))?'parcial':livre?'livre':'semInfo';
   const yn=s=>' ('+(s.yesSum||0)+' sim, '+(s.noSum||0)+' não)',dt=[];
-  if(sexHit)dt.push('Cena de sexo explícita, segundo a comunidade'+yn(sx[0])+'.');
-  if(frontHit)dt.push('Nudez frontal explícita, segundo os comentários da comunidade.');
-  if(maleHit)dt.push('Genitália masculina explícita, segundo os comentários da comunidade.');
-  if(sx.length&&!sexHit)dt.push('Há cena de sexo'+yn(sx[0])+', mas sem indicação de ser explícita.');
-  if(nd.length&&!frontHit&&!maleHit)dt.push('Há nudez registrada'+yn(nd[0])+', mas sem indicação de nudez frontal explícita nem de genitália masculina.');
+  if(sexHit)dt.push('Sexo explícito, segundo a comunidade'+yn(sxOK[0])+(sexEv?': '+ddSexPT(sexEv)+'.':'.'));
+  for(const[k,l,,g]of CATS)if(cats[k]&&g)dt.push(l+', segundo os comentários: '+cats[k]+'.');
+  if(cats.gen)dt.push('Genitais mencionados (sem dizer de quem), segundo os comentários: '+cats.gen+'.');
+  if(cats.sei)dt.push('Seios expostos mencionados (não gera selo): '+cats.sei+'.');
+  if(sx.length&&!sexHit)dt.push('Há cena de sexo'+yn(sx[0])+(sxOK.length?', mas sem indicação de ser explícita.':', mas com poucos votos para confirmar.'));
+  if(nd.length&&!temNudez)dt.push('Há nudez registrada'+yn(nd[0])+', mas sem indicação de genitais nem de nudez frontal.');
   const lv=[...new Set(sx.concat(nd).map(ddSev).filter(Boolean))].map(x=>DD_PT[x.toLowerCase()]||x);
   if(lv.length)dt.push('Intensidade informada: '+lv.join(', ')+'.');
-  if(!dt.length)dt.push('Nenhuma cena de sexo ou nudez confirmada pela comunidade.');
-  return{checked:true,found:true,id,temNudez:!!(sexHit||frontHit||maleHit),detalhes:dt,t:Date.now()}}
+  if(conflito)dt.push('Atenção: os votos da comunidade divergem.');
+  if(!dt.length)dt.push(cNo?'A comunidade votou que não há sexo nem nudez ('+sT[1]+' e '+nT[1]+' votos não, nenhum sim)'+(livre?'.':', mas isso não bastou para marcar como livre (veja os sinais do TMDB abaixo).'):'Poucas informações: o DoesTheDogDie não tem votos suficientes. Isso não significa que o filme seja livre.');
+  dt.push(...ddTMLines(tm));
+  return{checked:true,found:true,id,v:2,temNudez,estado,cats,tm:tm||null,detalhes:dt,t:Date.now()}}
 /* uma fila só para todas as chamadas: no máximo ~27 por minuto (limite grátis: 30) */
 let dddLast=0,dddQ=Promise.resolve();
 function dddGet(path,params){
@@ -534,30 +576,38 @@ const DDQ={};
 function dddCheck(m){if(m.type!=='movie')return Promise.resolve(null);if(DDD[m.key])return Promise.resolve(DDD[m.key]);if(DDQ[m.key])return DDQ[m.key];
   const p=dddRun(m).finally(()=>{delete DDQ[m.key]});DDQ[m.key]=p;return p}
 async function dddRun(m){
-  let imdb='';try{if(!m.tmdb&&!m.manual)await resolve(m);if(m.tmdb)imdb=(await api('/movie/'+m.tmdb)).imdb_id||''}catch(e){}
+  let imdb='',tm=null;try{if(!m.tmdb&&!m.manual)await resolve(m);if(m.tmdb){const mv=await api('/movie/'+m.tmdb,{append_to_response:'keywords,release_dates'});imdb=mv.imdb_id||'';tm=ddTM(mv)}}catch(e){}
   const find=async q=>{try{const r=await dddGet('/items',q);return(Array.isArray(r)?r:(r&&r.items)||[]).filter(x=>/movie|filme/i.test(x.itemTypeName||'Movie'))}catch(e){if(e.message==='404')return[];throw e}};
   let it=null;
   if(imdb)it=(await find({imdb})).find(x=>!x.imdbId||x.imdbId===imdb)||null;
   if(!it&&m.tmdb)it=(await find({tmdb:m.tmdb})).find(x=>String(x.tmdbId)===String(m.tmdb))||null;
   if(!it&&!m.tmdb&&m.title)it=(await find({name:m.title,...(m.year?{releaseYear:m.year}:{})})).find(x=>norm2(x.name)===norm2(m.title)&&(!m.year||!x.releaseYear||String(x.releaseYear)===String(m.year)))||null;
   let rec;
-  if(!it)rec={checked:true,found:false,temNudez:false,detalhes:['Filme não encontrado no DoesTheDogDie.'],t:Date.now()};
+  if(!it)rec={checked:true,found:false,v:2,temNudez:false,tm,imdb,detalhes:['Filme não encontrado no DoesTheDogDie.',...ddTMLines(tm)],t:Date.now()};
   else{const d=await dddGet('/items/'+it.id),st=d.topicItemStats||[];let rats=[];
     if(st.some(s=>ddKind(s.topicName).length&&(s.yesSum||0)>(s.noSum||0))){try{const r=await dddGet('/items/'+it.id+'/ratings');rats=Array.isArray(r)?r:[]}catch(e){if(!/^(404|http)$/.test(e.message))throw e}}
-    rec=ddAnalyze(it.id,st,rats)}
+    rec=ddAnalyze(it.id,st,rats,tm);rec.imdb=imdb}
   DDD[m.key]=rec;saveDdd();
   if(rec.temNudez){const l=inLib(m.key);if(l&&!l.nudity){l.nudity=true;save()}}
   refreshCaps(m.key);return rec}
 function dddLink(){const a=el('a','','Powered by DoesTheDogDie.com');a.href='https://www.doesthedogdie.com';a.target='_blank';a.rel='noopener';a.style.cssText='display:block;margin-top:8px;font-size:11px;color:var(--c25)';return a}
 /* botão discreto + "Mais informações" na aba do filme (só filmes) */
-function dddBlock(m,onRes){const box=el('div'),btn=el('button','btn','Verificar nudez'),line=el('p','mu'),more=el('button','btn','Mais informações ▾'),txt=el('div','mu');
+function dddBlock(m,onRes){const box=el('div'),btn=el('button','btn','Verificar nudez'),line=el('p','mu'),more=el('button','btn','Mais informações ▾'),det=el('div'),txt=el('div','mu'),lk=el('div','mu'),re=el('button','btn','Reanalisar');let open=false;
   box.style.marginTop='10px';btn.style.cssText='width:100%;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';line.style.cssText='font-size:12.5px';
-  more.style.cssText='width:100%;margin-top:8px;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';txt.style.cssText='display:none;margin-top:8px;font-size:12.5px;line-height:1.5;white-space:pre-line';
+  more.style.cssText='width:100%;margin-top:8px;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';det.style.marginTop='8px';txt.style.cssText='font-size:12.5px;line-height:1.5;white-space:pre-line';lk.style.cssText='margin-top:12px;font-size:12px;line-height:2';
+  re.style.cssText='width:100%;margin-top:10px;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';det.append(txt,lk,re);
+  const LN={selo:'Nudez: selo aplicado',parcial:'Nudez: há indícios, sem detalhe explícito',conflito:'Nudez: votos divergentes, sem confirmação',livre:'Nudez: livre, segundo a comunidade',semInfo:'Nudez: informação insuficiente (não significa livre)'};
+  const A=(t,u)=>{const a=el('a','',t);a.href=u;a.target='_blank';a.rel='noopener';a.style.cssText='color:var(--c13);text-decoration:underline;margin-right:14px;white-space:nowrap';return a};
+  const links=r=>{const q=encodeURIComponent(m.title||''),o=[];if(r.found&&r.id)o.push(A('DoesTheDogDie','https://www.doesthedogdie.com/media/'+r.id));
+    o.push(A('IMDb (guia dos pais)',r.imdb?'https://www.imdb.com/title/'+r.imdb+'/parentalguide':'https://www.imdb.com/find/?q='+q+(m.year?'+'+m.year:'')),A('BBFC','https://www.bbfc.co.uk/search?q='+q),A('Common Sense','https://www.commonsensemedia.org/search/'+q),A('Kids-In-Mind','https://kids-in-mind.com/?s='+q));
+    lk.replaceChildren(el('span','','Conferir nas fontes (abre o site): '),el('br'),...o)};
   const paint=()=>{const r=DDD[m.key];if(!r){box.replaceChildren(btn);return}
-    line.textContent=!r.found?'Nudez: filme não encontrado no DoesTheDogDie':r.temNudez?'Nudez: selo aplicado':'Nudez: nada explícito encontrado';
-    txt.textContent=r.detalhes.map(x=>'• '+x).join('\n');box.replaceChildren(line,more,txt,dddLink())};
+    line.textContent=!r.found?'Nudez: filme não encontrado no DoesTheDogDie (sem informação)'+(r.tm&&r.tm.kw&&r.tm.kw.length?'; o TMDB tem sinais de nudez ou sexo (fraco)':''):r.estado?LN[r.estado]:r.temNudez?'Nudez: selo aplicado':'Nudez: nada explícito encontrado';
+    txt.textContent=r.detalhes.map(x=>'• '+x).join('\n');links(r);det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾');box.replaceChildren(line,more,det,dddLink())};
   btn.onclick=()=>{btn.disabled=true;btn.textContent='Verificando…';dddCheck(m).then(()=>{paint();onRes&&onRes()}).catch(e=>{btn.disabled=false;btn.textContent='Verificar nudez';toast(dddErr(e))})};
-  more.onclick=()=>{const o=txt.style.display==='none';txt.style.display=o?'block':'none';more.textContent='Mais informações '+(o?'▴':'▾')};
+  re.onclick=()=>{if(!confirm('Reanalisar usa de 2 a 3 consultas do limite mensal do DoesTheDogDie. Continuar?'))return;const old=DDD[m.key];re.disabled=true;re.textContent='Analisando…';delete DDD[m.key];
+    dddCheck(m).then(r=>{if(old&&old.temNudez&&r&&!r.temNudez){const l=inLib(m.key);if(l&&l.nudity){l.nudity=false;save()}}paint();onRes&&onRes()}).catch(e=>{DDD[m.key]=old;saveDdd();re.disabled=false;re.textContent='Reanalisar';toast(dddErr(e))})};
+  more.onclick=()=>{open=!open;det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾')};
   paint();return box}
 /* botão temporário em Configurações: varredura única dos filmes da Minha Lista; some sozinho ao terminar */
 function dddCard(){if(!W||dddDone())return null;
@@ -598,12 +648,12 @@ $('#dice').onclick=()=>{const d=$('#dice');d.classList.remove('roll');void d.off
 
 /* ---------- abas ---------- */
 let curTab='home';
-function go(v){if(curTab==='list'&&v!=='list'){resetF();buildLC()}curTab=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
+function go(v){if(curTab==='list'&&v!=='list'){resetF();buildLC();renderList()}curTab=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('nav>[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 function renderViews(){renderList();
   const r=lib.filter(m=>m.watched).sort((a,b)=>(b.rating??-1)-(a.rating??-1)||a.title.localeCompare(b.title,'pt-BR'));
   const rg=el('div','rgrid');rg.append(...r.map(m=>{const c=el('div','rc'),bx=el('div','rcp'),pp=poster(m,true);pp.onclick=null;bx.append(pp);if(m.year)bx.append(el('span','ry',m.year));
-    c.append(bx,el('b','rt',m.title),el('span','pill rn',m.rating!=null?String(m.rating):'Sem nota'));c.onclick=()=>details(m);return c}));
+    const tb=el('div','rtb');tb.append(el('b','rt',m.title));c.append(bx,tb,el('span','pill rn',m.rating!=null?String(m.rating).replace('.',','):'Sem nota'));c.onclick=()=>details(m);return c}));
   $('#rateBox').replaceChildren(...(r.length?[rg]:[el('p','empty','Nenhuma avaliação ainda. Abra um título e marque como assistido.')]));
   badge()}
 function cfg(){const box=$('#cfgBox');
@@ -624,7 +674,7 @@ function cfg(){const box=$('#cfgBox');
   tc.append(el('span','','Tema de cores'),ts);const dc=dddCard();box.replaceChildren(...sw,mc,bk,tc,...(dc?[dc]:[]))}
 
 /* ---------- "Ver todos": catálogo completo com busca ---------- */
-const disc=(t,p,x)=>api('/discover/'+t,{sort_by:'popularity.desc',page:p,include_adult:'false',...(t==='tv'?{without_genres:'10764|10767'}:{}),...x}).then(d=>(d.results||[]).filter(r=>!RL(r)).map(r=>norm(r,t)));
+const disc=(t,p,x)=>api('/discover/'+t,{sort_by:'popularity.desc',page:p,include_adult:'false',...(t==='tv'?{without_genres:'10764|10767|10766|10763'}:{}),...x}).then(d=>(d.results||[]).filter(r=>!RL(r)).map(r=>norm(r,t)));
 const BROWSE={
   'Lançamentos':{list:p=>Promise.all([disc('movie',p,{primary_release_year:YEAR}),disc('tv',p,{first_air_date_year:YEAR})]).then(([a,b])=>shuffle([...a,...b])),
     find:(q,p)=>api('/search/multi',{query:q,page:p,include_adult:'false'}).then(d=>(d.results||[]).filter(r=>(r.media_type==='movie'||r.media_type==='tv')&&(r.release_date||r.first_air_date||'').startsWith(String(YEAR))).map(r=>norm(r,r.media_type)))},
