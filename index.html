@@ -592,21 +592,20 @@ async function dddRun(m){
   refreshCaps(m.key);return rec}
 function dddLink(){const a=el('a','','Powered by DoesTheDogDie.com');a.href='https://www.doesthedogdie.com';a.target='_blank';a.rel='noopener';a.style.cssText='display:block;margin-top:8px;font-size:11px;color:var(--c25)';return a}
 /* botão discreto + "Mais informações" na aba do filme (só filmes) */
-function dddBlock(m,onRes){const box=el('div'),btn=el('button','btn','Verificar nudez'),line=el('p','mu'),more=el('button','btn','Mais informações ▾'),det=el('div'),txt=el('div','mu'),lk=el('div','mu'),re=el('button','btn','Reanalisar');let open=false;
+function dddBlock(m,onRes){const box=el('div'),btn=el('button','btn','Verificar nudez'),line=el('p','mu'),more=el('button','btn','Mais informações ▾'),det=el('div'),txt=el('div','mu'),lk=el('div','mu');let open=false;
   box.style.marginTop='10px';btn.style.cssText='width:100%;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';line.style.cssText='font-size:12.5px';
   more.style.cssText='width:100%;margin-top:8px;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';det.style.marginTop='8px';txt.style.cssText='font-size:12.5px;line-height:1.5;white-space:pre-line';lk.style.cssText='margin-top:12px;font-size:12px;line-height:2';
-  re.style.cssText='width:100%;margin-top:10px;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';det.append(txt,lk,re);
+  det.append(txt,lk);
   const LN={selo:'Nudez: selo aplicado',parcial:'Nudez: há indícios, sem detalhe explícito',conflito:'Nudez: votos divergentes, sem confirmação',livre:'Nudez: livre, segundo a comunidade',semInfo:'Nudez: informação insuficiente (não significa livre)'};
   const A=(t,u)=>{const a=el('a','',t);a.href=u;a.target='_blank';a.rel='noopener';a.style.cssText='color:var(--c13);text-decoration:underline;margin-right:14px;white-space:nowrap';return a};
   const links=r=>{const q=encodeURIComponent(m.title||''),o=[];if(r.found&&r.id)o.push(A('DoesTheDogDie','https://www.doesthedogdie.com/media/'+r.id));
     o.push(A('IMDb (guia dos pais)',r.imdb?'https://www.imdb.com/title/'+r.imdb+'/parentalguide':'https://www.imdb.com/find/?q='+q+(m.year?'+'+m.year:'')),A('BBFC','https://www.bbfc.co.uk/search?q='+q),A('Common Sense','https://www.commonsensemedia.org/search/'+q),A('Kids-In-Mind','https://kids-in-mind.com/?s='+q));
     lk.replaceChildren(el('span','','Conferir nas fontes (abre o site): '),el('br'),...o)};
-  const paint=()=>{const r=DDD[m.key];if(!r){box.replaceChildren(btn);return}
+  const paint=()=>{btn.disabled=false;btn.textContent='Verificar nudez';const r=DDD[m.key];if(!r){box.replaceChildren(btn);return}
     line.textContent=!r.found?'Nudez: filme não encontrado no DoesTheDogDie (sem informação)'+(r.tm&&r.tm.kw&&r.tm.kw.length?'; o TMDB tem sinais de nudez ou sexo (fraco)':''):r.estado?LN[r.estado]:r.temNudez?'Nudez: selo aplicado':'Nudez: nada explícito encontrado';
-    txt.textContent=r.detalhes.map(x=>'• '+x).join('\n');links(r);det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾');box.replaceChildren(line,more,det,dddLink())};
-  btn.onclick=()=>{btn.disabled=true;btn.textContent='Verificando…';dddCheck(m).then(()=>{paint();onRes&&onRes()}).catch(e=>{btn.disabled=false;btn.textContent='Verificar nudez';toast(dddErr(e))})};
-  re.onclick=()=>{if(!confirm('Reanalisar usa de 2 a 3 consultas do limite mensal do DoesTheDogDie. Continuar?'))return;const old=DDD[m.key];re.disabled=true;re.textContent='Analisando…';delete DDD[m.key];
-    dddCheck(m).then(r=>{if(old&&old.temNudez&&r&&!r.temNudez){const l=inLib(m.key);if(l&&l.nudity){l.nudity=false;save()}}paint();onRes&&onRes()}).catch(e=>{DDD[m.key]=old;saveDdd();re.disabled=false;re.textContent='Reanalisar';toast(dddErr(e))})};
+    txt.textContent=r.detalhes.map(x=>'• '+x).join('\n');links(r);det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾');box.replaceChildren(btn,line,more,det,dddLink())};
+  btn.onclick=()=>{const old=DDD[m.key];if(old&&!confirm('Verificar de novo usa de 2 a 3 consultas do limite mensal do DoesTheDogDie. Continuar?'))return;btn.disabled=true;btn.textContent='Verificando…';if(old)delete DDD[m.key];
+    dddCheck(m).then(r=>{if(old&&old.temNudez&&r&&!r.temNudez){const l=inLib(m.key);if(l&&l.nudity){l.nudity=false;save()}}paint();onRes&&onRes()}).catch(e=>{if(old){DDD[m.key]=old;saveDdd()}paint();toast(dddErr(e))})};
   more.onclick=()=>{open=!open;det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾')};
   paint();return box}
 /* botão temporário em Configurações: varredura única dos filmes da Minha Lista; some sozinho ao terminar */
