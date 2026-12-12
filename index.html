@@ -110,11 +110,12 @@ button,nav>button,[role="button"]{-webkit-user-select:none;user-select:none}
 button:focus,button:active,nav>button:focus,nav>button:active,[role="button"]:focus,[role="button"]:active{outline:none}
 .dgt{outline:2px dashed var(--c4);outline-offset:3px;border-radius:12px}
 .rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.rc{display:flex;flex-direction:column;align-items:center;gap:0;padding:5px 5px 9px;border-radius:16px;background:rgba(var(--r9),.55);border:1px solid rgba(var(--r3),.25);cursor:pointer;min-width:0}
-.rcp{position:relative;width:100%}.rcp .pc{width:100%;flex:none;border-radius:12px 12px 0 0}
-.ry{position:absolute;right:6px;top:6px;padding:1px 7px;border-radius:99px;background:rgba(var(--r6),.92);color:#fff;font-size:9.5px;line-height:1.5;font-weight:700;pointer-events:none}
-.rtb{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;padding:8px 6px;border-radius:0 0 12px 12px;background:rgba(var(--r12),.82)}
-.rt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%;text-align:center;font-size:11.5px;line-height:1.25;overflow-wrap:anywhere}.rn{flex:none;white-space:nowrap;font-size:11px;padding:2px 8px;margin-top:9px}
+.rc{display:flex;flex-direction:column;align-items:center;gap:0;padding:5px 5px 7px;border-radius:16px;background:rgba(var(--r9),.55);border:1px solid rgba(var(--r3),.25);cursor:pointer;min-width:0}
+.rcp{position:relative;width:100%;border-radius:12px;overflow:hidden}.rcp .pc{width:100%;flex:none;border-radius:12px}.rcp .pc>span:first-child{display:none}
+.rcp::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34%;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(10,6,20,.92) 0%,rgba(10,6,20,.84) 18%,rgba(10,6,20,.66) 38%,rgba(10,6,20,.42) 58%,rgba(10,6,20,.18) 80%,rgba(10,6,20,0) 100%)}
+.ry{position:absolute;z-index:2;top:5px;right:5px;padding:1px 6px;border-radius:99px;background:rgba(11,5,20,.6);color:#f3e8ff;font-size:9px;line-height:1.5;font-weight:700;pointer-events:none}.rcp:has(.nud) .ry{right:auto;left:5px}
+.rt{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:0 6px 7px;color:#fff;text-align:center;font-size:11px;line-height:1.2;font-weight:700;text-shadow:0 1px 3px rgba(10,6,20,.85);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;pointer-events:none}
+.rn{flex:none;margin-top:7px;width:30px;height:30px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 html[data-theme="red"]{--c1:#080102;--c2:#ffefef;--c3:#0a0203;--c4:#ff3b44;--c5:#ffe9ea;--c6:#b20710;--c7:#ecd4d6;--c8:#140305;--c9:#370a0d;--c10:#e50914;--c11:#ffd7da;--c12:#f0e1e2;--c13:#ff9ca1;--c14:#c4b0b2;--c15:#3d0b0f;--c16:#2a0709;--c17:#150506;--c18:#ddc3c5;--c19:#d90913;--c20:#cc0812;--c21:#9a060e;--c22:#200608;--c23:#6b040a;--c24:#ffd7da;--c25:#9a7274;--c26:#bc0711;--c27:#3d0b0f;--c28:#1c0507;--r1:188,7,17;--r2:204,8,18;--r3:229,9,20;--r4:255,59,68;--r5:217,9,19;--r6:10,2,3;--r7:178,7,16;--r8:21,5,6;--r9:42,7,9;--r10:28,5,7;--r11:255,156,161;--r12:8,1,2}
 html[data-theme="gold"]{--c1:#090704;--c2:#faf4e1;--c3:#0f0b05;--c4:#e8cf7a;--c5:#f6ecd0;--c6:#9a7418;--c7:#ebe4d5;--c8:#141008;--c9:#382d17;--c10:#d4af37;--c11:#f2e6be;--c12:#efebe2;--c13:#efdc9d;--c14:#c3bdb1;--c15:#3f331a;--c16:#2a2012;--c17:#17110a;--c18:#dcd4c4;--c19:#c6a031;--c20:#b8902b;--c21:#856515;--c22:#211b0e;--c23:#5d4610;--c24:#f2e6be;--c25:#9c8a62;--c26:#a57f1f;--c27:#3f331a;--c28:#1c170c;--r1:165,127,31;--r2:184,144,43;--r3:212,175,55;--r4:232,207,122;--r5:198,160,49;--r6:15,11,5;--r7:154,116,24;--r8:23,17,10;--r9:42,32,18;--r10:29,23,12;--r11:239,220,157;--r12:9,7,4}
 html[data-theme="red"] [fill="#0b0514" i]{fill:#0a0203}
@@ -604,7 +605,7 @@ function dddBlock(m,onRes){const box=el('div'),btn=el('button','btn','Verificar 
   const paint=()=>{btn.disabled=false;btn.textContent='Verificar nudez';const r=DDD[m.key];if(!r){box.replaceChildren(btn);return}
     line.textContent=!r.found?'Nudez: filme não encontrado no DoesTheDogDie (sem informação)'+(r.tm&&r.tm.kw&&r.tm.kw.length?'; o TMDB tem sinais de nudez ou sexo (fraco)':''):r.estado?LN[r.estado]:r.temNudez?'Nudez: selo aplicado':'Nudez: nada explícito encontrado';
     txt.textContent=r.detalhes.map(x=>'• '+x).join('\n');links(r);det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾');box.replaceChildren(btn,line,more,det,dddLink())};
-  btn.onclick=()=>{const old=DDD[m.key];if(old&&!confirm('Verificar de novo usa de 2 a 3 consultas do limite mensal do DoesTheDogDie. Continuar?'))return;btn.disabled=true;btn.textContent='Verificando…';if(old)delete DDD[m.key];
+  btn.onclick=()=>{const old=DDD[m.key];btn.disabled=true;btn.textContent='Verificando…';if(old)delete DDD[m.key];
     dddCheck(m).then(r=>{if(old&&old.temNudez&&r&&!r.temNudez){const l=inLib(m.key);if(l&&l.nudity){l.nudity=false;save()}}paint();onRes&&onRes()}).catch(e=>{if(old){DDD[m.key]=old;saveDdd()}paint();toast(dddErr(e))})};
   more.onclick=()=>{open=!open;det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾')};
   paint();return box}
@@ -652,7 +653,7 @@ document.querySelectorAll('nav>[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.
 function renderViews(){renderList();
   const r=lib.filter(m=>m.watched).sort((a,b)=>(b.rating??-1)-(a.rating??-1)||a.title.localeCompare(b.title,'pt-BR'));
   const rg=el('div','rgrid');rg.append(...r.map(m=>{const c=el('div','rc'),bx=el('div','rcp'),pp=poster(m,true);pp.onclick=null;bx.append(pp);if(m.year)bx.append(el('span','ry',m.year));
-    const tb=el('div','rtb');tb.append(el('b','rt',m.title));c.append(bx,tb,el('span','pill rn',m.rating!=null?String(m.rating).replace('.',','):'Sem nota'));c.onclick=()=>details(m);return c}));
+    bx.append(el('b','rt',m.title));const nt=el('span','pill rn',m.rating!=null?String(m.rating).replace('.',','):'–');if(m.rating==null)nt.title='Sem nota';c.append(bx,nt);c.onclick=()=>details(m);return c}));
   $('#rateBox').replaceChildren(...(r.length?[rg]:[el('p','empty','Nenhuma avaliação ainda. Abra um título e marque como assistido.')]));
   badge()}
 function cfg(){const box=$('#cfgBox');
