@@ -250,6 +250,8 @@ async function api(path,params={}){const qs=new URLSearchParams({language:'pt-BR
   const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);return r.json()}
 async function omdb(id){if(!W||!id)return null;try{const r=await fetch(W+'/omdb?i='+id);if(!r.ok)return null;const d=await r.json(),rt=(d.Ratings||[]).find(x=>x.Source==='Rotten Tomatoes'),i=parseFloat(d.imdbRating);return{imdb:isNaN(i)?null:i,rtc:rt?parseInt(rt.Value):null}}catch(e){return null}}
 let TOK=localStorage.getItem('cp_tok')||'',ME=null,SNAP={},PUP={},syncT=0,syncBusy=false,syncAgain=false;try{SNAP=JSON.parse(localStorage.getItem('cp_snap')||'{}');PUP=JSON.parse(localStorage.getItem('cp_pup')||'{}')}catch(e){}
+let NOTES={};try{NOTES=JSON.parse(localStorage.getItem('cp_notes')||'{}')}catch(e){}
+const saveNotes=()=>{try{localStorage.setItem('cp_notes',JSON.stringify(NOTES))}catch(e){}syncSoon()};
 let lib=[];try{lib=JSON.parse(localStorage.getItem('cp_lib')||'[]')}catch(e){}
 const save=()=>{try{localStorage.setItem('cp_lib',JSON.stringify(lib))}catch(e){toast('Não consegui salvar neste navegador.')}syncSoon()};
 const state={hi:0,picks:[],cat:{},nudity:localStorage.getItem('cine_nud')!=='0',autoplay:localStorage.getItem('cine_auto')!=='0'};
@@ -455,7 +457,7 @@ function details(m){const it=inLib(m.key),top=el('div','dt'),info=el('div'),h=el
     if(it.own&&it.poster){const ob=el('button','btn','Pôster original');ob.onclick=async()=>{await imgPutAll([[it.key,null]]);it.own=false;save();renderViews();toast('Pôster original restaurado');closeSheet()};r2.append(ob)}
     ed.append(el('div','lbl','Título'),r1,el('div','lbl','Pôster'),r2,f)}
   const dd=m.type==='movie'&&W?dddBlock(m,()=>{paint();cN.classList.toggle('on',nud(m))}):null;
-  sheet(top,...ex,nota,row,...(dd?[dd]:[]),eb,ed)}
+  sheet(top,...ex,nota,row,...(dd?[dd]:[]),eb,ed,noteBox(m))}
 
 function thumbEl(d){const th=el('div','pc');th.style.background='linear-gradient(160deg,var(--c6),var(--c16) 70%)';if(d){const im=new Image();im.alt='';im.src='data:image/jpeg;base64,'+d;th.append(im);th.classList.add('img')}return th}
 const mkManual=(o,i)=>({key:'man:'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),type:o.tv?'tv':'movie',title:o.title,year:o.year,minutes:o.minutes,genres:o.tv?['Série',...o.genres.filter(x=>x!=='Série')]:o.genres,nudity:o.nudity,overview:o.overview,imdb:o.imdb,rtc:o.rtc,rtp:o.rtp,watched:false,rating:null,progress:'',added:Date.now(),own:true,manual:true,...(o.tv&&o.seasons?{seasons:o.seasons}:{})});
@@ -573,14 +575,14 @@ let dddLast=0,dddQ=Promise.resolve();
 function dddGet(path,params){
   const run=async()=>{for(let a=0;a<3;a++){
     const w=dddLast+2200-Date.now();if(w>0)await sleep(w);dddLast=Date.now();
-    let r;try{r=await fetch(W+'/ddd'+path+(params?'?'+new URLSearchParams(params):''))}catch(e){throw new Error('net')}
+    let r;try{r=await fetch(W+'/ddd'+path+(params?'?'+new URLSearchParams(params):''),{headers:TOK?{Authorization:'Bearer '+TOK}:{}})}catch(e){throw new Error('net')}
     let j=null;try{j=await r.json()}catch(e){}
     if(r.ok)return j;
     const er=String((j&&(j.error||j.erro))||'');
     if(r.status===429&&!/monthly/.test(er)&&a<2){await sleep(Math.min(90,Math.max(10,+r.headers.get('Retry-After')||30))*1000);continue}
-    throw new Error(r.status===429?'month':(r.status===401||r.status===403||/segredo/i.test(er))?'key':r.status===404?'404':'http')}};
+    throw new Error(r.status===429?'month':(r.status===401&&/Entre/i.test(er))?'login':(r.status===401||r.status===403||/segredo/i.test(er))?'key':r.status===404?'404':'http')}};
   const p=dddQ.then(run,run);dddQ=p.catch(()=>{});return p}
-const dddErr=e=>({key:'A chave do DoesTheDogDie não está configurada no Worker (segredo DDD_KEY).',month:'O limite mensal do DoesTheDogDie acabou.',net:'Sem conexão com o Worker agora.'}[e&&e.message]||'O DoesTheDogDie não respondeu agora.');
+const dddErr=e=>({key:'A chave do DoesTheDogDie não está configurada no Worker (segredo DDD_KEY).',month:'O limite mensal do DoesTheDogDie acabou.',net:'Sem conexão com o Worker agora.',login:'Entre na sua conta para verificar nudez.'}[e&&e.message]||'O DoesTheDogDie não respondeu agora.');
 const refreshCaps=k=>document.querySelectorAll('.pw').forEach(w=>{if(w._m&&(!k||w._m.key===k)){const c=w.querySelector('.cap');if(c)fillCap(c,w._m)}});
 const DDQ={};
 function dddCheck(m){if(m.type!=='movie')return Promise.resolve(null);if(DDD[m.key])return Promise.resolve(DDD[m.key]);if(DDQ[m.key])return DDQ[m.key];
@@ -670,12 +672,12 @@ function cfg(){const box=$('#cfgBox');
     s.onclick=()=>{state[k]=!state[k];localStorage.setItem(ls,state[k]?'1':'0');s.classList.toggle('on',state[k]);s.setAttribute('aria-checked',state[k]);if(k==='autoplay')autoplay();else showHi(state.hi)};c.append(el('span','',t),s);return c});
   const bk=el('div','card'),bt=el('div','row'),sv=el('button','btn pri','Salvar backup'),rs=el('button','btn','Restaurar backup'),f=el('input');f.type='file';f.multiple=true;f.accept='.json,application/json';f.hidden=true;bt.style.marginTop='0';
   sv.onclick=async()=>{if(!lib.length){toast('Nada para salvar ainda.');return}toast('Preparando backup…');
-    const lines=[JSON.stringify({app:'cinemateca',v:2,total:lib.length,data:new Date().toISOString(),ord:ORD,ddd:DDD})];
+    const lines=[JSON.stringify({app:'cinemateca',v:2,total:lib.length,data:new Date().toISOString(),ord:ORD,ddd:DDD,notes:NOTES})];
     for(const it of lib){const o={...it};if(it.own){const d=await imgGet(it.key);if(d)o.img=d}lines.push(JSON.stringify(o))}
     const a=el('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'application/json'}));a.download='cinemateca-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('Backup salvo')};
   rs.onclick=()=>f.click();f.onchange=async()=>{const fs=[...f.files];f.value='';if(!fs.length)return;toast('Restaurando…');
     try{let txt='';for(const x of fs)txt+=(await x.text())+'\n';let rows,hdr=[];try{if(fs.length>1)throw 0;const d=JSON.parse(txt);rows=Array.isArray(d)?d:(d.lib||[])}catch(e){const ls=txt.split('\n').filter(l=>l.trim()).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean);hdr=ls.filter(o=>o.app==='cinemateca'&&o.ord);rows=ls.filter(o=>o.title)}
-      if(!rows.length)throw 0;const[nw,up]=await importRows(rows);hdr.forEach(h=>{for(const c in h.ord)ORD[c]={...h.ord[c],...(ORD[c]||{})};for(const k in (h.ddd||{}))if(!DDD[k])DDD[k]=h.ddd[k]});saveOrd();saveDdd();renderViews();toast(nw+' novo'+(nw===1?'':'s')+' e '+up+' atualizado'+(up===1?'':'s'))}catch(e){toast('Esse arquivo não é um backup da Cinemateca.')}};
+      if(!rows.length)throw 0;const[nw,up]=await importRows(rows);hdr.forEach(h=>{for(const c in h.ord)ORD[c]={...h.ord[c],...(ORD[c]||{})};for(const k in (h.ddd||{}))if(!DDD[k])DDD[k]=h.ddd[k];for(const k in (h.notes||{}))if(!NOTES[k])NOTES[k]=h.notes[k]});saveOrd();saveDdd();saveNotes();renderViews();toast(nw+' novo'+(nw===1?'':'s')+' e '+up+' atualizado'+(up===1?'':'s'))}catch(e){toast('Esse arquivo não é um backup da Cinemateca.')}};
   bt.append(sv,rs);bk.style.flexDirection='column';bk.style.alignItems='stretch';bk.append(el('span','','Backup da sua lista e notas'),bt,f);
   const mc=el('div','card'),mt=el('b','','Adicionar Filmes/Séries'),md=el('span','mu','Para títulos que a busca não encontrou. Só o título e o pôster são obrigatórios.'),mb=el('button','btn pri','+ Adicionar');mt.style.fontSize='15px';md.style.cssText='font-size:12.5px;line-height:1.4';mc.style.cssText='flex-direction:column;align-items:stretch';mb.style.cssText='width:100%;margin-top:4px';mb.onclick=manualAdd;mc.append(mt,md,mb);const tc=el('div','card'),ts=el('div','seg');tc.style.cssText='flex-direction:column;align-items:stretch';
   Object.keys(THEMES).forEach(k=>{const b=el('button','ch'+(curTheme()===k?' on':'')),d=el('i');d.style.cssText='display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:'+THEMES[k][1];b.append(d,THEMES[k][0]);
@@ -761,11 +763,14 @@ async function wk(path,body){const h={'Content-Type':'application/json'};if(TOK)
 const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
 const serIt=it=>JSON.stringify({...it,ddd:DDD[it.key]||undefined,ovr:OVR[it.key]||undefined});
 const serPrefs=()=>Object.keys(ORD).length?JSON.stringify({key:'__prefs',ord:ORD}):null;
+const noteEntry=k=>JSON.stringify({key:'__note:'+k,note:NOTES[k]});
+const curEntries=()=>{const c=lib.map(it=>[it.key,serIt(it)]),pf=serPrefs();if(pf)c.push(['__prefs',pf]);for(const k in NOTES)c.push(['__note:'+k,noteEntry(k)]);return c};
+const pending=()=>{const c=curEntries(),ks=new Set(c.map(x=>x[0])),a=c.filter(([k,s])=>SNAP[k]!==hsh(s)).length,d=Object.keys(SNAP).filter(k=>!ks.has(k)).length,p=lib.filter(m=>m.own&&!PUP[m.key]).length;return{items:a+d,posters:p,total:a+d+p}};
 const persistSnap=()=>{try{localStorage.setItem('cp_snap',JSON.stringify(SNAP))}catch(e){}};
-const persistLocal=()=>{try{localStorage.setItem('cp_lib',JSON.stringify(lib));localStorage.setItem('cp_ddd',JSON.stringify(DDD));localStorage.setItem('cp_ovr',JSON.stringify(OVR));localStorage.setItem('cp_ord',JSON.stringify(ORD))}catch(e){}};
+const persistLocal=()=>{try{localStorage.setItem('cp_lib',JSON.stringify(lib));localStorage.setItem('cp_ddd',JSON.stringify(DDD));localStorage.setItem('cp_ovr',JSON.stringify(OVR));localStorage.setItem('cp_ord',JSON.stringify(ORD));localStorage.setItem('cp_notes',JSON.stringify(NOTES))}catch(e){}};
 function syncSoon(){if(!TOK||!W)return;clearTimeout(syncT);syncT=setTimeout(syncPush,1000)}
 async function syncPush(){if(!TOK||!W)return;if(syncBusy){syncAgain=true;return}syncBusy=true;
-  try{const cur=lib.map(it=>[it.key,serIt(it)]),pf=serPrefs();if(pf)cur.push(['__prefs',pf]);
+  try{const cur=curEntries();
     const keys=new Set(cur.map(c=>c[0])),ch=cur.filter(([k,s])=>SNAP[k]!==hsh(s));
     for(let i=0;i<ch.length;i+=30){const part=ch.slice(i,i+30);await wk('/lib',{items:part.map(([,s])=>JSON.parse(s))});part.forEach(([k,s])=>SNAP[k]=hsh(s));persistSnap()}
     for(const k of Object.keys(SNAP))if(!keys.has(k)){await wk('/lib/del',{key:k});delete SNAP[k];persistSnap()}
@@ -774,6 +779,7 @@ async function syncPush(){if(!TOK||!W)return;if(syncBusy){syncAgain=true;return}
 async function pullMerge(){const sv=(await wk('/lib')).lib||[],srv=new Set();
   const dirty=k=>{const it=lib.find(x=>x.key===k);return !!it&&SNAP[k]!==hsh(serIt(it))};
   for(const s of sv){srv.add(s.key);
+    if(s.key.startsWith('__note:')){const k=s.key.slice(7);if(NOTES[k]!==undefined&&SNAP[s.key]!==hsh(noteEntry(k)))continue;NOTES[k]=s.note;SNAP[s.key]=hsh(noteEntry(k));continue}
     if(s.key==='__prefs'){if(!Object.keys(ORD).length&&s.ord&&Object.keys(s.ord).length){ORD=s.ord;SNAP.__prefs=hsh(serPrefs())}continue}
     const{ddd,ovr,...it}=s,i=lib.findIndex(x=>x.key===it.key);
     if(i>=0&&dirty(it.key))continue;
@@ -781,14 +787,15 @@ async function pullMerge(){const sv=(await wk('/lib')).lib||[],srv=new Set();
     if(i>=0)lib[i]=it;else lib.push(it);
     SNAP[it.key]=hsh(serIt(it))}
   for(const it of [...lib])if(!srv.has(it.key)&&SNAP[it.key]!==undefined&&!dirty(it.key)){lib.splice(lib.indexOf(it),1);delete SNAP[it.key]}
+  for(const k of Object.keys(NOTES)){const sk='__note:'+k;if(!srv.has(sk)&&SNAP[sk]!==undefined&&SNAP[sk]===hsh(noteEntry(k))){delete NOTES[k];delete SNAP[sk]}}
   persistLocal();persistSnap()}
 let posQ=Promise.resolve();
 function posterUp(k,v){posQ=posQ.then(()=>wk('/poster',{key:k,data:v||null})).then(()=>{if(v)PUP[k]=1;else delete PUP[k];try{localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){}}).catch(()=>{})}
 async function uploadPosters(){const q=lib.filter(m=>m.own&&!PUP[m.key]);if(!q.length)return;toast('Enviando as capas para a sua conta…');let n=0;
   for(const m of q){const d=await imgLocal(m.key);if(d){try{await wk('/poster',{key:m.key,data:d});PUP[m.key]=1;n++;if(n%15===0)localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){if(e.status===401)return}}else PUP[m.key]=1}
   try{localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){}if(n)toast('Capas salvas na sua conta: '+n)}
-async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cine_name'].forEach(k=>localStorage.removeItem(k));
-  lib=[];DDD={};OVR={};ORD={};META={};SNAP={};PUP={};imgMiss.clear();
+async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cp_notes','cine_name'].forEach(k=>localStorage.removeItem(k));
+  lib=[];DDD={};OVR={};ORD={};NOTES={};META={};SNAP={};PUP={};imgMiss.clear();
   try{const db=await idb;await new Promise(ok=>{const t=db.transaction('img','readwrite');t.objectStore('img').clear();t.oncomplete=ok;t.onerror=ok})}catch(e){}}
 function refreshAll(){avatar();renderViews();buildLC();cfg();if(todo().length)setPicks(shuffle(todo()))}
 async function afterLogin(){const prev=localStorage.getItem('cp_acct');
@@ -800,7 +807,7 @@ function sessionEnd(){TOK='';ME=null;localStorage.removeItem('cp_tok');loginUI('
 async function acctStart(){if(!W)return;if(!TOK){loginUI();return}
   try{ME=(await wk('/me')).user}catch(e){if(e.status===401)sessionEnd();return}
   await afterLogin()}
-async function logout(){try{await syncPush();if(lib.some(it=>SNAP[it.key]!==hsh(serIt(it)))){toast('Não consegui enviar as últimas alterações. Conecte-se e tente de novo.');return}}catch(e){}
+async function logout(){try{await syncPush();if(pending().total>0){toast('Não consegui enviar as últimas alterações. Conecte-se e tente de novo.');return}}catch(e){}
   try{await wk('/auth/logout',{})}catch(e){}await wipeLocal();location.reload()}
 function loginUI(msg){document.querySelector('.lg')&&document.querySelector('.lg').remove();
   const o=el('div','lg'),b=el('div','lgb'),n=el('input'),p=el('input'),er=el('p','lge',msg||''),go=el('button','btn pri','Entrar'),sw=el('button','lgs','Ainda não tenho conta');let mode='in';
@@ -816,13 +823,23 @@ const avShrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=
 async function saveProfile(patch){ME=(await wk('/me',{name:ME.name,...patch})).user;avatar()}
 function profileSheet(){const big=el('div','big'),inp=el('input'),f=el('input'),tag=el('p','mu',ME.admin?'Administrador':'Conta de usuário');
   const paintBig=()=>{if(ME.photo){big.textContent='';big.style.background='url('+ME.photo+') center/cover'}else{big.textContent=(ME.name.trim()[0]||'M').toUpperCase();big.style.background=ME.color||''}};paintBig();
-  inp.value=ME.name;inp.maxLength=24;tag.style.textAlign='center';f.type='file';f.accept='image/*';f.style.display='none';
+  inp.value=ME.name;inp.maxLength=24;tag.style.textAlign='center';
+  const st=el('p','mu'),sn=el('button','btn','Enviar agora');st.style.cssText='text-align:center;font-size:12.5px;line-height:1.4;margin:6px 0 0';sn.style.cssText='width:100%;margin-top:8px';
+  const paintSt=()=>{const p=pending(),own=lib.filter(m=>m.own).length,n=lib.length;
+    if(!p.total){st.textContent='Tudo salvo na conta: '+n+' título'+(n===1?'':'s')+(own?' e '+own+' capa'+(own===1?'':'s')+' própria'+(own===1?'':'s'):'')+'.';sn.style.display='none'}
+    else{st.textContent='Falta enviar para a conta: '+(p.items?p.items+' alteraç'+(p.items===1?'ão':'ões'):'')+(p.items&&p.posters?' e ':'')+(p.posters?p.posters+' capa'+(p.posters===1?'':'s'):'')+'.';sn.style.display=''}};
+  sn.onclick=async()=>{sn.disabled=true;sn.textContent='Enviando…';try{await syncPush();await uploadPosters()}catch(e){}sn.disabled=false;sn.textContent='Enviar agora';paintSt()};paintSt();f.type='file';f.accept='image/*';f.style.display='none';
   const sty=x=>{x.style.cssText='width:100%;margin-top:10px';return x};
   const sv=sty(el('button','btn pri','Salvar nome')),ph=sty(el('button','btn','Trocar foto')),rm=sty(el('button','btn','Remover foto')),out=sty(el('button','btn','Sair da conta'));
   sv.onclick=async()=>{try{await saveProfile({name:inp.value.trim()});toast('Perfil atualizado');closeSheet()}catch(e){toast(e.message==='net'?'Sem conexão agora.':e.message)}};
   ph.onclick=()=>f.click();f.onchange=async()=>{const fl=f.files[0];f.value='';if(!fl)return;try{await saveProfile({photo:await avShrink(fl)});paintBig();toast('Foto atualizada')}catch(e){toast('Não consegui usar essa imagem.')}};
   rm.onclick=async()=>{try{await saveProfile({photo:null});paintBig();toast('Foto removida')}catch(e){toast('Não consegui remover agora.')}};
-  out.onclick=logout;sheet(big,tag,inp,sv,ph,...(ME.photo?[rm]:[]),f,out)}
+  out.onclick=logout;sheet(big,tag,st,sn,inp,sv,ph,...(ME.photo?[rm]:[]),f,out)}
+function noteBox(m){const w=el('div'),ta=el('textarea'),st=el('div','mu');let t=0;
+  ta.placeholder='Escreva uma anotação sobre este título…';ta.maxLength=1000;ta.value=NOTES[m.key]||'';ta.style.cssText='min-height:96px;margin-top:6px';st.style.cssText='font-size:12px;min-height:16px;margin-top:4px';
+  const sv=()=>{const v=ta.value.trim();if(v)NOTES[m.key]=v;else delete NOTES[m.key];saveNotes();st.textContent=v?'Anotação salva':'Anotação removida'};
+  ta.oninput=()=>{clearTimeout(t);st.textContent='Salvando…';t=setTimeout(sv,600)};ta.onblur=()=>{clearTimeout(t);if((NOTES[m.key]||'')!==ta.value.trim())sv()};
+  w.style.marginTop='14px';w.append(el('div','lbl','Anotação'),ta,st);return w}
 window.addEventListener('online',()=>{if(TOK){if(ME)syncSoon();else acctStart()}});
 buildLC();
 paintIcons(document);avatar();renderViews();cfg();
