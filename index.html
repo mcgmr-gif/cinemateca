@@ -251,6 +251,8 @@ async function api(path,params={}){const qs=new URLSearchParams({language:'pt-BR
 async function omdb(id){if(!W||!id)return null;try{const r=await fetch(W+'/omdb?i='+id);if(!r.ok)return null;const d=await r.json(),rt=(d.Ratings||[]).find(x=>x.Source==='Rotten Tomatoes'),i=parseFloat(d.imdbRating);return{imdb:isNaN(i)?null:i,rtc:rt?parseInt(rt.Value):null}}catch(e){return null}}
 let TOK=localStorage.getItem('cp_tok')||'',ME=null,SNAP={},PUP={},syncT=0,syncBusy=false,syncAgain=false;try{SNAP=JSON.parse(localStorage.getItem('cp_snap')||'{}');PUP=JSON.parse(localStorage.getItem('cp_pup')||'{}')}catch(e){}
 let NOTES={};try{NOTES=JSON.parse(localStorage.getItem('cp_notes')||'{}')}catch(e){}
+let ADM={};try{ADM=JSON.parse(localStorage.getItem('cp_adm')||'{}')}catch(e){}
+const ADMC={};
 const saveNotes=()=>{try{localStorage.setItem('cp_notes',JSON.stringify(NOTES))}catch(e){}syncSoon()};
 let lib=[];try{lib=JSON.parse(localStorage.getItem('cp_lib')||'[]')}catch(e){}
 const save=()=>{try{localStorage.setItem('cp_lib',JSON.stringify(lib))}catch(e){toast('Não consegui salvar neste navegador.')}syncSoon()};
@@ -363,8 +365,8 @@ function fillCap(c,m){const l=inLib(m.key)||m,g=gens(l).filter(x=>x!=='Série').
 
 /* ---------- pôster ---------- */
 function poster(m,bare){const p=el('button','pc');p.style.background='linear-gradient(160deg,var(--c6),var(--c16) 70%)';p.append(el('span','',m.title));
-  const L=inLib(m.key)||m;if(L.own||L.poster){const im=el('img');im.alt='';im.loading='lazy';im.onload=()=>p.classList.add('img');im.onerror=()=>im.remove();p.append(im);
-    if(L.own)imgGet(L.key).then(d=>{if(d)im.src='data:image/jpeg;base64,'+d;else if(L.poster)im.src=IMG+'w342'+L.poster;else im.remove()});else im.src=IMG+'w342'+L.poster}
+  const L=inLib(m.key)||m,ad=!L.own&&ADM[L.key];if(L.own||L.poster||ad){const im=el('img');im.alt='';im.loading='lazy';im.onload=()=>p.classList.add('img');im.onerror=()=>im.remove();p.append(im);
+    if(L.own)imgGet(L.key).then(d=>{if(d)im.src='data:image/jpeg;base64,'+d;else if(L.poster)im.src=IMG+'w342'+L.poster;else im.remove()});else if(ad)admImg(L.key).then(d=>{if(d)im.src=d;else if(L.poster)im.src=IMG+'w342'+L.poster;else im.remove()});else im.src=IMG+'w342'+L.poster}
   p.setAttribute('aria-label',m.title);p.onclick=()=>details(inLib(m.key)||m);syncLeg(p,L);if(bare)return p;
   const w=el('div','pw'),cap=el('div','cap');w.append(p,cap);w._m=m;if(IO)IO.observe(w);fillCap(cap,m);getMeta(m).then(x=>{merge(m,x);fillCap(cap,m)});return w}
 
@@ -452,10 +454,14 @@ function details(m){const it=inLib(m.key),top=el('div','dt'),info=el('div'),h=el
   if(it){const ti=el('input');ti.type='text';ti.value=it.title;ti.placeholder='Título';const sb=el('button','btn','Salvar título');
     sb.onclick=()=>{const v=ti.value.trim();if(!v){toast('O título não pode ficar vazio.');return}it.title=v;save();renderViews();paint();toast('Título salvo')};
     const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const pb=el('button','btn','Trocar pôster');pb.onclick=()=>f.click();
-    f.onchange=async()=>{const fl=f.files[0];f.value='';if(!fl)return;try{await imgPutAll([[it.key,await shrink(fl)]]);it.own=true;save();renderViews();toast('Pôster trocado');closeSheet()}catch(e){toast('Não consegui usar essa imagem.')}};
-    const r1=el('div','ep2'),r2=el('div','row');r1.append(ti,sb);r2.append(pb);
+    const adm=!!(W&&ME&&ME.admin),canPost=!W||!ME||adm||it.own||it.manual;
+    f.onchange=async()=>{const fl=f.files[0];f.value='';if(!fl)return;try{const d=await shrink(fl);
+      if(adm){const r=await wk('/adminposter',{key:it.key,data:d});admSet(it.key,r.at,d);renderViews();toast('Pôster trocado para todos')}
+      else{await imgPutAll([[it.key,d]]);it.own=true;save();renderViews();toast('Pôster trocado')}closeSheet()}catch(e){toast(e&&e.message==='net'?'Sem conexão agora.':'Não consegui usar essa imagem.')}};
+    const r1=el('div','ep2'),r2=el('div','row');r1.append(ti,sb);if(canPost)r2.append(pb);
     if(it.own&&it.poster){const ob=el('button','btn','Pôster original');ob.onclick=async()=>{await imgPutAll([[it.key,null]]);it.own=false;save();renderViews();toast('Pôster original restaurado');closeSheet()};r2.append(ob)}
-    ed.append(el('div','lbl','Título'),r1,el('div','lbl','Pôster'),r2,f)}
+    if(adm&&ADM[it.key]){const ob2=el('button','btn','Pôster original');ob2.onclick=async()=>{try{await wk('/adminposter',{key:it.key,data:null});admSet(it.key,0,null);renderViews();toast('Pôster original restaurado para todos');closeSheet()}catch(e){toast('Sem conexão agora.')}};r2.append(ob2)}
+    ed.append(el('div','lbl','Título'),r1,...(r2.children.length?[el('div','lbl','Pôster'),r2]:[]),f)}
   const dd=m.type==='movie'&&W?dddBlock(m,()=>{paint();cN.classList.toggle('on',nud(m))}):null;
   sheet(top,...ex,nota,row,...(dd?[dd]:[]),eb,ed,noteBox(m))}
 
@@ -490,7 +496,7 @@ async function finishManual(items,imgs){const plan=[];
 
 /* ---------- DoesTheDogDie: selo Nudez (só filmes; a chave fica no Worker) ---------- */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const dddDone=()=>localStorage.getItem('cp_ddd_done')==='1';
+const dddDone=()=>localStorage.getItem('cp_ddd_done')==='1'&&(!W||!!(ME&&ME.admin));
 const DD_SEX=/\bsex\b|sex scene|sexual (content|activity)|intercourse|love scene/i,
   DD_NUD=/nud|naked|topless|genital|penis|vagina|breast|frontal/i,
   DD_BAD=/rape|assault|abus|harass|molest|traffick|incest|violen|consent|predator|groom|age gap|minor|child|slur|joke|worker|sex work|prostitut|transmit|educat|addict|orientation|gender|reassign|virgin|pregnan|abortion|cheat/i;
@@ -572,32 +578,41 @@ function ddAnalyze(id,st,rats,tm){
   return{checked:true,found:true,id,v:2,temNudez,estado,cats,tm:tm||null,detalhes:dt,t:Date.now()}}
 /* uma fila só para todas as chamadas: no máximo ~27 por minuto (limite grátis: 30) */
 let dddLast=0,dddQ=Promise.resolve();
-function dddGet(path,params){
+function dddGet(path,params,key){
   const run=async()=>{for(let a=0;a<3;a++){
     const w=dddLast+2200-Date.now();if(w>0)await sleep(w);dddLast=Date.now();
-    let r;try{r=await fetch(W+'/ddd'+path+(params?'?'+new URLSearchParams(params):''),{headers:TOK?{Authorization:'Bearer '+TOK}:{}})}catch(e){throw new Error('net')}
+    let r;try{r=await fetch(W+'/ddd'+path+(params?'?'+new URLSearchParams(params):''),{headers:{...(TOK?{Authorization:'Bearer '+TOK}:{}),...(key?{'X-Nudez-Key':key}:{})}})}catch(e){throw new Error('net')}
     let j=null;try{j=await r.json()}catch(e){}
     if(r.ok)return j;
     const er=String((j&&(j.error||j.erro))||'');
     if(r.status===429&&!/monthly/.test(er)&&a<2){await sleep(Math.min(90,Math.max(10,+r.headers.get('Retry-After')||30))*1000);continue}
-    throw new Error(r.status===429?'month':(r.status===401&&/Entre/i.test(er))?'login':(r.status===401||r.status===403||/segredo/i.test(er))?'key':r.status===404?'404':'http')}};
+    throw new Error(r.status===429?'month':(r.status===401&&/Entre/i.test(er))?'login':(r.status===403&&/permiss/i.test(er))?'perm':(r.status===401||r.status===403||/segredo/i.test(er))?'key':r.status===404?'404':'http')}};
   const p=dddQ.then(run,run);dddQ=p.catch(()=>{});return p}
-const dddErr=e=>({key:'A chave do DoesTheDogDie não está configurada no Worker (segredo DDD_KEY).',month:'O limite mensal do DoesTheDogDie acabou.',net:'Sem conexão com o Worker agora.',login:'Entre na sua conta para verificar nudez.'}[e&&e.message]||'O DoesTheDogDie não respondeu agora.');
+const dddErr=e=>({key:'A chave do DoesTheDogDie não está configurada no Worker (segredo DDD_KEY).',month:'O limite mensal do DoesTheDogDie acabou.',net:'Sem conexão com o Worker agora.',login:'Entre na sua conta para verificar nudez.',perm:'Sem permissão para verificar agora. Tente de novo.',limite:'Você já usou as 2 verificações deste filme.'}[e&&e.message]||'O DoesTheDogDie não respondeu agora.');
 const refreshCaps=k=>document.querySelectorAll('.pw').forEach(w=>{if(w._m&&(!k||w._m.key===k)){const c=w.querySelector('.cap');if(c)fillCap(c,w._m)}});
 const DDQ={};
-function dddCheck(m){if(m.type!=='movie')return Promise.resolve(null);if(DDD[m.key])return Promise.resolve(DDD[m.key]);if(DDQ[m.key])return DDQ[m.key];
-  const p=dddRun(m).finally(()=>{delete DDQ[m.key]});DDQ[m.key]=p;return p}
-async function dddRun(m){
+function dddCheck(m,force){if(m.type!=='movie')return Promise.resolve(null);if(DDD[m.key])return Promise.resolve(DDD[m.key]);if(DDQ[m.key])return DDQ[m.key];
+  const p=dddRun(m,force).finally(()=>{delete DDQ[m.key]});DDQ[m.key]=p;return p}
+async function dddRun(m,force){
+  if(!(TOK&&W))return dddCompute(m);
+  let g;try{g=await wk('/nudez/check',{key:m.key,force:!!force})}catch(e){throw new Error(e.status===401?'login':e.message==='net'?'net':'http')}
+  if(g.status==='ja'){const rec={...g.data,shared:true};DDD[m.key]=rec;saveDdd();if(rec.temNudez){const l=inLib(m.key);if(l&&!l.nudity){l.nudity=true;save()}}refreshCaps(m.key);return rec}
+  if(g.status==='limite')throw new Error('limite');
+  try{const rec=await dddCompute(m);
+    try{const s=await wk('/nudez/save',{key:m.key,data:rec});if(s.status==='ja'&&s.data){const r2={...s.data,shared:true};DDD[m.key]=r2;saveDdd();refreshCaps(m.key);return r2}}catch(e){}
+    return rec}
+  catch(e){try{await wk('/nudez/release',{key:m.key})}catch(_){}throw e}}
+async function dddCompute(m){
   let imdb='',tm=null;try{if(!m.tmdb&&!m.manual)await resolve(m);if(m.tmdb){const mv=await api('/movie/'+m.tmdb,{append_to_response:'keywords,release_dates'});imdb=mv.imdb_id||'';tm=ddTM(mv)}}catch(e){}
-  const find=async q=>{try{const r=await dddGet('/items',q);return(Array.isArray(r)?r:(r&&r.items)||[]).filter(x=>/movie|filme/i.test(x.itemTypeName||'Movie'))}catch(e){if(e.message==='404')return[];throw e}};
+  const find=async q=>{try{const r=await dddGet('/items',q,m.key);return(Array.isArray(r)?r:(r&&r.items)||[]).filter(x=>/movie|filme/i.test(x.itemTypeName||'Movie'))}catch(e){if(e.message==='404')return[];throw e}};
   let it=null;
   if(imdb)it=(await find({imdb})).find(x=>!x.imdbId||x.imdbId===imdb)||null;
   if(!it&&m.tmdb)it=(await find({tmdb:m.tmdb})).find(x=>String(x.tmdbId)===String(m.tmdb))||null;
   if(!it&&!m.tmdb&&m.title)it=(await find({name:m.title,...(m.year?{releaseYear:m.year}:{})})).find(x=>norm2(x.name)===norm2(m.title)&&(!m.year||!x.releaseYear||String(x.releaseYear)===String(m.year)))||null;
   let rec;
   if(!it)rec={checked:true,found:false,v:2,temNudez:false,tm,imdb,detalhes:['Filme não encontrado no DoesTheDogDie.',...ddTMLines(tm)],t:Date.now()};
-  else{const d=await dddGet('/items/'+it.id),st=d.topicItemStats||[];let rats=[];
-    if(st.some(s=>ddKind(s.topicName).length&&(s.yesSum||0)>(s.noSum||0))){try{const r=await dddGet('/items/'+it.id+'/ratings');rats=Array.isArray(r)?r:[]}catch(e){if(!/^(404|http)$/.test(e.message))throw e}}
+  else{const d=await dddGet('/items/'+it.id,undefined,m.key),st=d.topicItemStats||[];let rats=[];
+    if(st.some(s=>ddKind(s.topicName).length&&(s.yesSum||0)>(s.noSum||0))){try{const r=await dddGet('/items/'+it.id+'/ratings',undefined,m.key);rats=Array.isArray(r)?r:[]}catch(e){if(!/^(404|http)$/.test(e.message))throw e}}
     rec=ddAnalyze(it.id,st,rats,tm);rec.imdb=imdb}
   DDD[m.key]=rec;saveDdd();
   if(rec.temNudez){const l=inLib(m.key);if(l&&!l.nudity){l.nudity=true;save()}}
@@ -614,14 +629,14 @@ function dddBlock(m,onRes){const box=el('div'),btn=el('button','btn','Verificar 
     o.push(A('IMDb (guia dos pais)',r.imdb?'https://www.imdb.com/title/'+r.imdb+'/parentalguide':'https://www.imdb.com/find/?q='+q+(m.year?'+'+m.year:'')),A('BBFC','https://www.bbfc.co.uk/search?q='+q),A('Common Sense','https://www.commonsensemedia.org/search/'+q),A('Kids-In-Mind','https://kids-in-mind.com/?s='+q));
     lk.replaceChildren(el('span','','Conferir nas fontes (abre o site): '),el('br'),...o)};
   const paint=()=>{btn.disabled=false;btn.textContent='Verificar nudez';const r=DDD[m.key];if(!r){box.replaceChildren(btn);return}
-    line.textContent=!r.found?'Nudez: filme não encontrado no DoesTheDogDie (sem informação)'+(r.tm&&r.tm.kw&&r.tm.kw.length?'; o TMDB tem sinais de nudez ou sexo (fraco)':''):r.estado?LN[r.estado]:r.temNudez?'Nudez: selo aplicado':'Nudez: nada explícito encontrado';
+    line.textContent=((W&&ME&&!ME.admin)?'Já verificado · ':'')+(!r.found?'Nudez: filme não encontrado no DoesTheDogDie (sem informação)'+(r.tm&&r.tm.kw&&r.tm.kw.length?'; o TMDB tem sinais de nudez ou sexo (fraco)':''):r.estado?LN[r.estado]:r.temNudez?'Nudez: selo aplicado':'Nudez: nada explícito encontrado');
     txt.textContent=r.detalhes.map(x=>'• '+x).join('\n');links(r);det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾');box.replaceChildren(btn,line,more,det,dddLink())};
-  btn.onclick=()=>{const old=DDD[m.key];btn.disabled=true;btn.textContent='Verificando…';if(old)delete DDD[m.key];
-    dddCheck(m).then(r=>{if(old&&old.temNudez&&r&&!r.temNudez){const l=inLib(m.key);if(l&&l.nudity){l.nudity=false;save()}}paint();onRes&&onRes()}).catch(e=>{if(old){DDD[m.key]=old;saveDdd()}paint();toast(dddErr(e))})};
+  btn.onclick=()=>{const old=DDD[m.key],adm=!!(ME&&ME.admin);if(old&&W&&ME&&!adm){toast('Já verificado');return}btn.disabled=true;btn.textContent='Verificando…';if(old)delete DDD[m.key];
+    dddCheck(m,adm).then(r=>{if(old&&old.temNudez&&r&&!r.temNudez){const l=inLib(m.key);if(l&&l.nudity){l.nudity=false;save()}}paint();onRes&&onRes()}).catch(e=>{if(old){DDD[m.key]=old;saveDdd()}paint();toast(dddErr(e))})};
   more.onclick=()=>{open=!open;det.style.display=open?'block':'none';more.textContent='Mais informações '+(open?'▴':'▾')};
   paint();return box}
 /* botão temporário em Configurações: varredura única dos filmes da Minha Lista; some sozinho ao terminar */
-function dddCard(){if(!W||dddDone())return null;
+function dddCard(){if(!W||dddDone()||!(ME&&ME.admin))return null;
   const c=el('div','card'),t=el('b','','Analisar nudez dos filmes'),d=el('span','mu'),b=el('button','btn pri','Iniciar análise'),pr=el('span','mu');
   c.style.cssText='flex-direction:column;align-items:stretch';t.style.fontSize='15px';d.style.cssText='font-size:12.5px;line-height:1.4';pr.style.cssText='font-size:12.5px;display:none';b.style.cssText='width:100%;margin-top:4px';
   const mv=()=>todo().filter(m=>m.type==='movie'),pend=skip=>mv().filter(m=>!DDD[m.key]&&!(skip&&skip.has(m.key)));
@@ -794,15 +809,15 @@ function posterUp(k,v){posQ=posQ.then(()=>wk('/poster',{key:k,data:v||null})).th
 async function uploadPosters(){const q=lib.filter(m=>m.own&&!PUP[m.key]);if(!q.length)return;toast('Enviando as capas para a sua conta…');let n=0;
   for(const m of q){const d=await imgLocal(m.key);if(d){try{await wk('/poster',{key:m.key,data:d});PUP[m.key]=1;n++;if(n%15===0)localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){if(e.status===401)return}}else PUP[m.key]=1}
   try{localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){}if(n)toast('Capas salvas na sua conta: '+n)}
-async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cp_notes','cine_name'].forEach(k=>localStorage.removeItem(k));
-  lib=[];DDD={};OVR={};ORD={};NOTES={};META={};SNAP={};PUP={};imgMiss.clear();
+async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cp_notes','cp_adm','cp_nseed','cine_name'].forEach(k=>localStorage.removeItem(k));
+  lib=[];DDD={};OVR={};ORD={};NOTES={};ADM={};META={};SNAP={};PUP={};imgMiss.clear();
   try{const db=await idb;await new Promise(ok=>{const t=db.transaction('img','readwrite');t.objectStore('img').clear();t.oncomplete=ok;t.onerror=ok})}catch(e){}}
 function refreshAll(){avatar();renderViews();buildLC();cfg();if(todo().length)setPicks(shuffle(todo()))}
 async function afterLogin(){const prev=localStorage.getItem('cp_acct');
   if(prev&&prev!==String(ME.id)){await wipeLocal();TOK=localStorage.getItem('cp_tok')||TOK;localStorage.setItem('cp_tok',TOK)}
   localStorage.setItem('cp_acct',String(ME.id));avatar();
   try{await syncPush();await pullMerge()}catch(e){if(e.status===401){sessionEnd();return}toast('Sem conexão agora: usando o que está salvo neste aparelho.')}
-  refreshAll();uploadPosters()}
+  await loadAdm();refreshAll();uploadPosters();seedNudity()}
 function sessionEnd(){TOK='';ME=null;localStorage.removeItem('cp_tok');loginUI('Sua sessão terminou. Entre de novo.')}
 async function acctStart(){if(!W)return;if(!TOK){loginUI();return}
   try{ME=(await wk('/me')).user}catch(e){if(e.status===401)sessionEnd();return}
@@ -810,15 +825,15 @@ async function acctStart(){if(!W)return;if(!TOK){loginUI();return}
 async function logout(){try{await syncPush();if(pending().total>0){toast('Não consegui enviar as últimas alterações. Conecte-se e tente de novo.');return}}catch(e){}
   try{await wk('/auth/logout',{})}catch(e){}await wipeLocal();location.reload()}
 function loginUI(msg){document.querySelector('.lg')&&document.querySelector('.lg').remove();
-  const o=el('div','lg'),b=el('div','lgb'),n=el('input'),p=el('input'),er=el('p','lge',msg||''),go=el('button','btn pri','Entrar'),sw=el('button','lgs','Ainda não tenho conta');let mode='in';
-  n.placeholder='Seu nome';n.maxLength=24;n.autocomplete='username';p.type='password';p.placeholder='Senha (mínimo 6 caracteres)';
-  const paint=()=>{go.textContent=mode==='in'?'Entrar':'Criar conta';sw.textContent=mode==='in'?'Ainda não tenho conta':'Já tenho conta';p.autocomplete=mode==='in'?'current-password':'new-password';er.textContent=''};
+  const o=el('div','lg'),b=el('div','lgb'),n=el('input'),p=el('input'),cd=el('input'),er=el('p','lge',msg||''),go=el('button','btn pri','Entrar'),sw=el('button','lgs','Ainda não tenho conta');let mode='in';
+  n.placeholder='Seu nome';n.maxLength=24;n.autocomplete='username';p.type='password';p.placeholder='Senha (mínimo 6 caracteres)';cd.placeholder='Código de convite (a 1ª conta não precisa)';cd.maxLength=12;cd.autocapitalize='characters';
+  const paint=()=>{go.textContent=mode==='in'?'Entrar':'Criar conta';sw.textContent=mode==='in'?'Ainda não tenho conta':'Já tenho conta';p.autocomplete=mode==='in'?'current-password':'new-password';cd.style.display=mode==='up'?'':'none';er.textContent=''};
   sw.onclick=()=>{mode=mode==='in'?'up':'in';paint()};
   const submit=async()=>{go.disabled=true;er.textContent='';
-    try{const r=await wk(mode==='in'?'/auth/login':'/auth/register',{name:n.value.trim(),pass:p.value});TOK=r.token;ME=r.user;localStorage.setItem('cp_tok',TOK);o.remove();await afterLogin()}
+    try{const r=await wk(mode==='in'?'/auth/login':'/auth/register',{name:n.value.trim(),pass:p.value,code:cd.value.trim()});TOK=r.token;ME=r.user;localStorage.setItem('cp_tok',TOK);o.remove();await afterLogin()}
     catch(e){er.textContent=e.message==='net'?'Sem conexão com o servidor agora.':e.message;go.disabled=false}};
   go.onclick=submit;p.onkeydown=e=>{if(e.key==='Enter')submit()};
-  b.append(el('h2','','Cinemateca'),el('p','mu','Entre para guardar sua lista, seus assistidos e suas notas na sua conta.'),n,p,er,go,sw);o.append(b);document.body.append(o);paint()}
+  b.append(el('h2','','Cinemateca'),el('p','mu','Entre para guardar sua lista, seus assistidos e suas notas na sua conta.'),n,p,cd,er,go,sw);o.append(b);document.body.append(o);paint()}
 const avShrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u});
 async function saveProfile(patch){ME=(await wk('/me',{name:ME.name,...patch})).user;avatar()}
 function profileSheet(){const big=el('div','big'),inp=el('input'),f=el('input'),tag=el('p','mu',ME.admin?'Administrador':'Conta de usuário');
@@ -834,7 +849,33 @@ function profileSheet(){const big=el('div','big'),inp=el('input'),f=el('input'),
   sv.onclick=async()=>{try{await saveProfile({name:inp.value.trim()});toast('Perfil atualizado');closeSheet()}catch(e){toast(e.message==='net'?'Sem conexão agora.':e.message)}};
   ph.onclick=()=>f.click();f.onchange=async()=>{const fl=f.files[0];f.value='';if(!fl)return;try{await saveProfile({photo:await avShrink(fl)});paintBig();toast('Foto atualizada')}catch(e){toast('Não consegui usar essa imagem.')}};
   rm.onclick=async()=>{try{await saveProfile({photo:null});paintBig();toast('Foto removida')}catch(e){toast('Não consegui remover agora.')}};
-  out.onclick=logout;sheet(big,tag,st,sn,inp,sv,ph,...(ME.photo?[rm]:[]),f,out)}
+  const ad=[];
+  if(ME.admin){const iv=el('p','mu'),gn=sty(el('button','btn','Gerar novo código')),ct=sty(el('button','btn','Gerenciar contas'));
+    iv.style.cssText='text-align:center;font-size:13px;margin:14px 0 0';iv.textContent='Código de convite: …';const show=c=>{iv.textContent='Código de convite: '+c+' (quem for criar conta precisa dele)'};
+    wk('/admin/invite',{}).then(r=>show(r.code)).catch(()=>{iv.textContent='Código de convite indisponível agora.'});
+    gn.onclick=async()=>{try{show((await wk('/admin/invite',{novo:true})).code);toast('Novo código gerado')}catch(e){toast('Sem conexão agora.')}};
+    ct.onclick=usersSheet;ad.push(iv,gn,ct)}
+  out.onclick=logout;sheet(big,tag,st,sn,inp,sv,ph,...(ME.photo?[rm]:[]),f,...ad,out)}
+/* capas trocadas pelo administrador: valem para todos */
+const persistAdm=()=>{try{localStorage.setItem('cp_adm',JSON.stringify(ADM))}catch(e){}};
+function admSet(k,at,d){if(at){ADM[k]=at;if(d)imgPutLocal([['adm:'+k+':'+at,'data:image/jpeg;base64,'+d]])}else delete ADM[k];persistAdm()}
+async function loadAdm(){try{const r=await wk('/adminposters'),m={};(r.list||[]).forEach(x=>m[x.key]=x.at);ADM=m;persistAdm()}catch(e){}}
+async function admImg(k){const at=ADM[k];if(!at)return null;const ck='adm:'+k+':'+at;if(ADMC[ck]!==undefined)return ADMC[ck];let d=await imgLocal(ck);
+  if(!d){try{const r=await wk('/adminposter?key='+encodeURIComponent(k));if(r&&r.data){d='data:image/jpeg;base64,'+r.data;await imgPutLocal([[ck,d]])}}catch(e){}}return ADMC[ck]=d||null}
+/* administrador: publica para todos as análises de nudez (regras novas) que já tinha feito */
+async function seedNudity(){if(!(ME&&ME.admin)||localStorage.getItem('cp_nseed')==='1')return;
+  const ks=lib.filter(m=>m.type==='movie'&&DDD[m.key]&&DDD[m.key].v>=2).map(m=>m.key);
+  try{for(let i=0;i<ks.length;i+=60){const rec={};ks.slice(i,i+60).forEach(k=>{const{shared,...r}=DDD[k];rec[k]=r});await wk('/nudez/seed',{records:rec})}localStorage.setItem('cp_nseed','1')}catch(e){}}
+async function usersSheet(){let list;try{list=(await wk('/admin/users')).users}catch(e){toast('Não consegui carregar as contas.');return}
+  const els=[el('h4','','Contas')];
+  list.forEach(u=>{const row=el('div'),nm=el('p','mu'),ac=el('div','row');row.style.marginTop='12px';
+    nm.textContent=u.name+(u.admin?' (administrador)':'')+' · '+u.itens+(u.itens===1?' item':' itens')+' · criada em '+new Date(u.created).toLocaleDateString('pt-BR');nm.style.cssText='font-size:13px;margin:0 0 6px';row.append(nm);
+    if(!u.admin){const rs=el('button','btn','Redefinir senha'),dl=el('button','btn','Apagar conta');let arm=0;
+      rs.onclick=async()=>{try{const r=await wk('/admin/user/reset',{id:u.id});nm.textContent=u.name+' — senha temporária: '+r.senha;toast('Senha redefinida')}catch(e){toast('Não consegui agora.')}};
+      dl.onclick=async()=>{if(!arm){arm=1;dl.textContent='Toque de novo para apagar';setTimeout(()=>{arm=0;dl.textContent='Apagar conta'},4000);return}try{await wk('/admin/user/delete',{id:u.id});row.remove();toast('Conta apagada')}catch(e){toast('Não consegui agora.')}};
+      ac.append(rs,dl);row.append(ac)}
+    els.push(row)});
+  closeSheet();sheet(...els)}
 function noteBox(m){const w=el('div'),ta=el('textarea'),st=el('div','mu');let t=0;
   ta.placeholder='Escreva uma anotação sobre este título…';ta.maxLength=1000;ta.value=NOTES[m.key]||'';ta.style.cssText='min-height:96px;margin-top:6px';st.style.cssText='font-size:12px;min-height:16px;margin-top:4px';
   const sv=()=>{const v=ta.value.trim();if(v)NOTES[m.key]=v;else delete NOTES[m.key];saveNotes();st.textContent=v?'Anotação salva':'Anotação removida'};
