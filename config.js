@@ -8,5 +8,5 @@ window.CFG = {
   // porque qualquer pessoa conseguiria copiá-la.
   TMDB_KEY: '',
   // ID do cliente do login com Google (é público, pode ficar aqui). Veja o passo a passo.
-  GOOGLE_CLIENT_ID: ''
+  GOOGLE_CLIENT_ID: '579448737797-25sembe3nu32gvse49de9ancaeciclpg.apps.googleusercontent.com'
 };
