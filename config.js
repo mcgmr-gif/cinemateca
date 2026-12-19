@@ -6,5 +6,7 @@ window.CFG = {
   WORKER_URL: 'https://cinemateca-2.pc-mcgmr.workers.dev',
   // Só para testar rápido no seu computador. NÃO publique o site com a chave aqui,
   // porque qualquer pessoa conseguiria copiá-la.
-  TMDB_KEY: ''
+  TMDB_KEY: '',
+  // ID do cliente do login com Google (é público, pode ficar aqui). Veja o passo a passo.
+  GOOGLE_CLIENT_ID: ''
 };
