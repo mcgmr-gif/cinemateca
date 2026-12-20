@@ -40,7 +40,7 @@ h1{font-size:24px;font-weight:700;line-height:1.1;letter-spacing:-.01em}h1 span{
 .gl{display:flex;flex-wrap:wrap;align-items:center;gap:7px;line-height:1;font-size:13px;color:var(--c11);margin-bottom:10px}
 .nud{background:#e11d74;color:#fff;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:700}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--c11)}
-.meta span{display:inline-flex;align-items:center;gap:5px;line-height:16px}.meta svg{display:block;font-size:16px;color:var(--c4)}.sep{color:var(--c4);opacity:.7}
+.meta span{display:inline-flex;align-items:center;gap:5px;line-height:16px}.meta .mg{gap:14px;white-space:nowrap}.meta svg{display:block;font-size:16px;color:var(--c4)}.sep{color:var(--c4);opacity:.7}
 .hc p{margin-top:12px;font-size:13px;line-height:1.5;color:var(--c12);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .dots{position:absolute;z-index:2;right:16px;bottom:18px;display:flex;gap:7px}
 .dots button{width:8px;height:8px;border-radius:99px;background:rgba(255,255,255,.35);transition:width .2s}.dots button.on{width:22px;background:var(--c10)}
@@ -156,6 +156,7 @@ html[data-theme="gold"] .ch.on span{color:#4a360a}
 .lge{min-height:18px;color:#fda4af;font-size:13px}
 .lgs{background:none;border:0;color:var(--c7);font-weight:600;font-size:14px;padding:8px}
 .pc.game img{object-position:center}
+.mc{flex:none;min-width:20px;height:16px;padding:0 4px;border-radius:3px;display:inline-grid;place-items:center;font-size:10.5px;font-weight:800;line-height:1;color:#111}.mc.g{background:#6c3}.mc.y{background:#fc3}.mc.r{background:#f33;color:#fff}
 #v-cfg h3>span:first-child{display:flex}
 .gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:14px}.gal::-webkit-scrollbar{display:none}
 .gal img{flex:0 0 100%;width:100%;aspect-ratio:16/9;object-fit:cover;scroll-snap-align:center;border-radius:14px;background:linear-gradient(160deg,var(--c6),var(--c16) 70%)}
@@ -307,6 +308,10 @@ function gameGallery(m){const box=el('div'),sc=el('div','gal'),dots=el('div','gd
   add(m.poster);(GSH[m.key]?Promise.resolve(GSH[m.key]):gameShots(m).then(x=>GSH[m.key]=x)).then(us=>{us.forEach(add);dots.style.display=seen.length>1?'':'none'});
   sc.onscroll=()=>{const i=Math.round(sc.scrollLeft/Math.max(1,sc.clientWidth));[...dots.children].forEach((d,j)=>d.classList.toggle('on',j===i))};box.append(sc,dots);return box}
 const GM={};
+const gRec=g=>g.released?new Date(g.released)>Date.now()-180*86400000:String(g.year||'')>=String(YEAR);
+async function refreshGames(){if(!TOK||!W)return;const q=lib.filter(g=>g.type==='game'&&g.rawg&&gRec(g)&&(!g.gat||Date.now()-g.gat>86400000)).slice(0,6);if(!q.length)return;
+  for(const g of q){try{const d=await gameApi('/games/'+g.rawg);if(d.metacritic!=null)g.metacritic=d.metacritic;if(d.released)g.released=d.released;g.gat=Date.now()}catch(e){if(e.status===401)return}}
+  save();refreshCaps()}
 function gameMeta(m){const l=inLib(m.key);if(l&&l.gmeta)return Promise.resolve(l);if(GM[m.key])return Promise.resolve(GM[m.key]);if(!m.rawg)return Promise.resolve({});
   return gameApi('/games/'+m.rawg).then(d=>{const x={released:d.released||m.released||'',platforms:(d.platforms||[]).map(p=>platName(p.platform)).filter(Boolean),genres:(d.genres||[]).map(g=>GGEN[g.name]||g.name),metacritic:d.metacritic||null,gmeta:1};GM[m.key]=x;return x}).catch(()=>({}))}
 const SECTIONS=[{name:'Lançamentos',icon:'clap',type:'movie',load:()=>dayRail('Lançamentos',lancamentos)},
@@ -316,7 +321,7 @@ const SECTIONS=[{name:'Lançamentos',icon:'clap',type:'movie',load:()=>dayRail('
 async function api(path,params={}){const qs=new URLSearchParams({language:'pt-BR',...params});let u;
   if(W)u=W+'/tmdb'+path+'?'+qs;else if(C.TMDB_KEY){qs.set('api_key',C.TMDB_KEY);u='https://api.themoviedb.org/3'+path+'?'+qs}else throw new Error('config');
   const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);return r.json()}
-async function omdb(id){if(!W||!id)return null;try{const r=await fetch(W+'/omdb?i='+id);if(!r.ok)return null;const d=await r.json(),rt=(d.Ratings||[]).find(x=>x.Source==='Rotten Tomatoes'),i=parseFloat(d.imdbRating);return{imdb:isNaN(i)?null:i,rtc:rt?parseInt(rt.Value):null}}catch(e){return null}}
+async function omdb(id,fresh){if(!W||!id)return null;try{const r=await fetch(W+'/omdb?i='+id+(fresh?'&fresh=1':''));if(!r.ok)return null;const d=await r.json(),rt=(d.Ratings||[]).find(x=>x.Source==='Rotten Tomatoes'),i=parseFloat(d.imdbRating);return{imdb:isNaN(i)?null:i,rtc:rt?parseInt(rt.Value):null}}catch(e){return null}}
 let TOK=localStorage.getItem('cp_tok')||'',ME=null,SNAP={},PUP={},syncT=0,syncBusy=false,syncAgain=false;try{SNAP=JSON.parse(localStorage.getItem('cp_snap')||'{}');PUP=JSON.parse(localStorage.getItem('cp_pup')||'{}')}catch(e){}
 let NOTES={};try{NOTES=JSON.parse(localStorage.getItem('cp_notes')||'{}')}catch(e){}
 let ADM={};try{ADM=JSON.parse(localStorage.getItem('cp_adm')||'{}')}catch(e){}
@@ -358,11 +363,14 @@ const saveMeta=()=>{try{localStorage.setItem('cp_meta',JSON.stringify(META))}cat
 const Q=[];let busy=0;
 const bump=k=>{const i=Q.findIndex(e=>e[0].key===k);if(i>0)Q.unshift(...Q.splice(i,1))};
 const IO=window.IntersectionObserver?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){IO.unobserve(e.target);if(e.target._m)bump(e.target._m.key)}}),{rootMargin:'300px'}):null;
-function getMeta(m){if(m.type==='game')return Promise.resolve(inLib(m.key)||{});const l=inLib(m.key);if(l&&l.manual)return Promise.resolve(l);if(l&&l.overview&&l.genres&&l.genres.length)return Promise.resolve(l);if(!l&&META[m.key])return Promise.resolve(META[m.key]);if(l&&META[m.key]){merge(l,META[m.key]);return Promise.resolve(l)}return new Promise(r=>{Q.push([l||m,r]);pump()})}
+const RTRY=12*3600000,DAY1=86400000,isRec=x=>x.type!=='game'&&String(x.year||'')>=String(YEAR);
+/* notas que precisam ser buscadas de novo: sem nota (tenta a cada 12 h) ou título lançado neste ano (atualiza a cada 24 h) */
+const rFalta=(x,m)=>{const t=Date.now();if(x.imdb==null&&x.rtc==null)return !x.rtry||t-x.rtry>RTRY;return isRec(m||x)&&(!x.rat||t-x.rat>DAY1)};
+function getMeta(m){if(m.type==='game')return Promise.resolve(inLib(m.key)||{});const l=inLib(m.key);if(l&&l.manual)return Promise.resolve(l);if(l&&l.overview&&l.genres&&l.genres.length&&!rFalta(l))return Promise.resolve(l);if(!l&&META[m.key]&&!rFalta(META[m.key],m))return Promise.resolve(META[m.key]);if(l&&META[m.key]&&!rFalta(META[m.key],l)&&!rFalta(l)){merge(l,META[m.key]);return Promise.resolve(l)}return new Promise(r=>{Q.push([l||m,r]);pump()})}
 function pump(){while(busy<5&&Q.length){const[m,res]=Q.shift();busy++;(async()=>{let x={};
   try{if(!m.tmdb)await resolve(m);if(!m.tmdb)throw 0;const d=await api('/'+(m.type==='tv'?'tv':'movie')+'/'+m.tmdb,{append_to_response:'external_ids'});const g=(d.genres||[]).flatMap(z=>GMAP[z.name.toLowerCase()]||[z.name]);
     x={minutes:m.type==='movie'?(d.runtime||0):0,genres:[...new Set(g)],overview:d.overview||'',backdrop:d.backdrop_path||null,poster:d.poster_path||null,...(m.type==='tv'&&d.number_of_seasons?{seasons:d.number_of_seasons}:{})};
-    const L0=inLib(m.key),o=L0&&L0.imdb!=null&&L0.rtc!=null?null:await omdb(d.imdb_id||(d.external_ids||{}).imdb_id);if(o){x.imdb=o.imdb;x.rtc=o.rtc}META[m.key]=x;saveMeta();if(L0){merge(L0,x);if((L0.genres||[]).filter(z=>z!=='Série').length<2)L0.genres=[...new Set([...(L0.genres||[]),...(x.genres||[])])];save()}}catch(e){}
+    const L0=inLib(m.key),rec=isRec(L0||m),o=L0&&L0.imdb!=null&&L0.rtc!=null&&!rFalta(L0)?null:await omdb(d.imdb_id||(d.external_ids||{}).imdb_id,rec);if(o){x.imdb=o.imdb;x.rtc=o.rtc;x.rat=Date.now()}if(x.imdb==null&&x.rtc==null)x.rtry=Date.now();META[m.key]=x;saveMeta();if(L0){merge(L0,x);if(rec&&o){if(o.imdb!=null)L0.imdb=o.imdb;if(o.rtc!=null)L0.rtc=o.rtc;L0.rat=x.rat}if(x.rtry)L0.rtry=x.rtry;else delete L0.rtry;if((L0.genres||[]).filter(z=>z!=='Série').length<2)L0.genres=[...new Set([...(L0.genres||[]),...(x.genres||[])])];save()}}catch(e){}
   res(x);busy--;pump()})()}}
 const merge=(m,x)=>{for(const k in x)if(m[k]==null||m[k]===''||(Array.isArray(m[k])&&!m[k].length))m[k]=x[k];return m};
 const plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -428,7 +436,7 @@ function findDup(n){const t=norm2(n.title);if(!t)return null;return lib.find(l=>
 function fillCap(c,m){const l=inLib(m.key)||m,g=gens(l).filter(x=>x!=='Série').slice(0,2);
   const r0=el('div','c0',l.title),r1=el('div','c1',[l.year,l.type==='tv'?'Série':l.type==='game'?(l.platforms||[]).slice(0,2).join(' / '):hrs(l.minutes)].filter(Boolean).join(' · '));if(l.type==='tv'&&(l.season||l.episode))r1.append(el('span','ep',' · T'+(l.season||'?')+' E'+(l.episode||'?')));
   const r2=el('div','c2');if(nud(l))r2.append(el('span','nud','Nudez'));r2.append(el('span','',g.join(' • ')));
-  const r3=el('div','c3');if(l.imdb!=null)r3.append(el('span','imdb','IMDb'),el('b','',String(l.imdb)));if(l.rtc!=null)r3.append(el('span','','🍅 '+l.rtc+'%'));if(l.rtp!=null)r3.append(el('span','','🍿 '+l.rtp+'%'));if(l.type==='game'&&l.metacritic)r3.append(el('span','','Metacritic '+l.metacritic));
+  const r3=el('div','c3');if(l.imdb!=null)r3.append(el('span','imdb','IMDb'),el('b','',String(l.imdb)));if(l.rtc!=null)r3.append(el('span','','🍅 '+l.rtc+'%'));if(l.rtp!=null)r3.append(el('span','','🍿 '+l.rtp+'%'));if(l.type==='game'&&l.metacritic){const n=+l.metacritic;r3.append(el('span','mc '+(n>=75?'g':n>=50?'y':'r'),String(n)),el('span','','Metacritic'))}
   c.replaceChildren(r0,r1,r2,r3)}
 
 
@@ -442,6 +450,7 @@ function poster(m,bare){const p=el('button','pc');p.style.background='linear-gra
 /* ---------- destaque ---------- */
 let timer,paintN=0;
 async function enrich(m){if(m.manual||(m.backdrop!==undefined&&m.overview))return;try{if(!m.tmdb)await resolve(m);const d=await api('/'+(m.type==='tv'?'tv':'movie')+'/'+m.tmdb);m.backdrop=d.backdrop_path||null;m.overview=d.overview||'';if(inLib(m.key))save()}catch(e){}}
+const heroMeta=m=>{const mk=(k,t)=>{const s=el('span');s.innerHTML=svg(k);s.append(t);return s},o=[];if(m.year)o.push(mk('cal',m.year));if(dur(m))o.push(mk('clock',dur(m)));const g=[];if(m.imdb!=null)g.push(mk('star',m.imdb+'/10 IMDb'));if(m.rtc!=null)g.push(mk('tom',m.rtc+'% RT'));if(g.length){const w=el('span','mg');w.append(...g);o.push(w)}return o};
 async function paintHero(m,i){const n=++paintN;
   $('#dots').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',j===i));
   await enrich(m);if(n!==paintN)return;
@@ -451,7 +460,7 @@ async function paintHero(m,i){const n=++paintN;
   $('#hT').textContent=m.title;
   const g=gens(m).filter(x=>x!=='Série').slice(0,2);if(!g.length)g.push(m.type==='tv'?'Série':'Filme');
   const gl=$('#hG');gl.replaceChildren();g.forEach((x,k)=>{if(k)gl.append(el('span','sep','•'));gl.append(el('span','',x))});if(nud(m)&&state.nudity)gl.append(el('span','sep','•'),el('span','nud','Nudez'));
-  $('#hM').replaceChildren(...[['cal',m.year],['clock',dur(m)],['star',m.imdb!=null&&m.imdb+'/10 IMDb'],['tom',m.rtc!=null&&m.rtc+'% RT']].filter(x=>x[1]).map(([k,t])=>{const s=el('span');s.innerHTML=svg(k);s.append(t);return s}));
+  $('#hM').replaceChildren(...heroMeta(m));if(m.type!=='game')getMeta(m).then(x=>{merge(m,x);if(n===paintN)$('#hM').replaceChildren(...heroMeta(m))});
   $('#hS').textContent=m.overview||'';
   $('#hc').onclick=()=>details(inLib(m.key)||m)}
 function showHi(i){state.hi=i;paintHero(state.picks[i],i)}
@@ -931,7 +940,7 @@ async function afterLogin(){const prev=localStorage.getItem('cp_acct');
   if(prev&&prev!==String(ME.id)){await wipeLocal();TOK=localStorage.getItem('cp_tok')||TOK;localStorage.setItem('cp_tok',TOK)}
   localStorage.setItem('cp_acct',String(ME.id));avatar();
   try{await syncPush();await pullMerge()}catch(e){if(e.status===401){sessionEnd();return}toast('Sem conexão agora: usando o que está salvo neste aparelho.')}
-  await loadAdm();refreshAll();uploadPosters();seedNudity();loadInbox();const sg=SECTIONS.find(x=>x.name==='Jogos');if(sg&&sg._go)sg._go()}
+  await loadAdm();refreshAll();uploadPosters();seedNudity();loadInbox();setTimeout(refreshGames,4000);const sg=SECTIONS.find(x=>x.name==='Jogos');if(sg&&sg._go)sg._go()}
 function sessionEnd(){TOK='';ME=null;localStorage.removeItem('cp_tok');loginUI('Sua sessão terminou. Entre de novo.')}
 async function acctStart(){if(!W)return;if(!TOK){if(localStorage.getItem('cine_guest')!=='1')loginUI();return}
   try{ME=(await wk('/me')).user}catch(e){if(e.status===401)sessionEnd();return}
