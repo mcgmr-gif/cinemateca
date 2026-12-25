@@ -178,6 +178,17 @@ html[data-theme="gold"] .ch.on span{color:#4a360a}
 .rnn{left:var(--nx);top:var(--ny);width:var(--nw);height:var(--nh);font-size:13cqw;font-weight:600;padding-top:1cqw}
 .rtt{position:absolute;left:6%;right:6%;bottom:20.7%;text-align:center;font-weight:700;font-size:10cqw;line-height:1.2;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.95);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;pointer-events:none}
 #rateBox .nud{display:none}
+/* ---- cards de Filmes, Séries e Jogos (não vale para Avaliações): pôster + bloco de informações integrado ---- */
+.pw{display:flex;flex-direction:column;border-radius:15px;border:1.5px solid rgba(var(--r3),.72);background:#000;overflow:hidden;box-shadow:0 0 9px rgba(var(--r3),.28),inset 0 0 0 1px rgba(var(--r11),.08)}
+.rail .pw{flex:0 0 148px;width:148px}
+.pw .pc{flex:none;width:100%;aspect-ratio:7/10;border:0;border-radius:0;box-shadow:none}
+.pw .pc::after{content:"";position:absolute;left:0;right:0;bottom:0;height:13%;background:linear-gradient(to top,#000,rgba(0,0,0,0));pointer-events:none}
+.pw .cap{flex:1;display:flex;flex-direction:column;justify-content:flex-start;padding:6px 8px 8px;font-size:10.5px;line-height:1.35;color:var(--c13);background:#000}
+.pw .cap div{min-height:14px}
+.pw .cap .c0{font-size:12.5px;font-weight:600;line-height:1.2;margin-bottom:3px;color:#fff}
+.pw .cap .c1{color:var(--c13);font-weight:500}
+.pw .cap .c2{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}.pw .cap .c2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw .cap .c3{padding-top:4px;flex-wrap:nowrap;white-space:nowrap;min-height:19px;color:var(--c5)}
 </style>
 </head>
 <body>
@@ -327,12 +338,18 @@ let NOTES={};try{NOTES=JSON.parse(localStorage.getItem('cp_notes')||'{}')}catch(
 let ADM={};try{ADM=JSON.parse(localStorage.getItem('cp_adm')||'{}')}catch(e){}
 const ADMC={};
 let INBOX={requests:[],recs:[],unseen:0};
+let TRASH=[];try{TRASH=JSON.parse(localStorage.getItem('cp_trash')||'[]')}catch(e){}
+let DELS=new Set();try{DELS=new Set(JSON.parse(localStorage.getItem('cp_del')||'[]'))}catch(e){}
+const saveTrash=()=>{try{const c=Date.now()-60*864e5;TRASH=TRASH.filter(x=>x.t>c).slice(0,100);localStorage.setItem('cp_trash',JSON.stringify(TRASH))}catch(e){}};
+const saveDels=()=>{try{localStorage.setItem('cp_del',JSON.stringify([...DELS].slice(-500)))}catch(e){}};
 const saveNotes=()=>{try{localStorage.setItem('cp_notes',JSON.stringify(NOTES))}catch(e){}syncSoon()};
 let lib=[];try{lib=JSON.parse(localStorage.getItem('cp_lib')||'[]')}catch(e){}
 const save=()=>{try{localStorage.setItem('cp_lib',JSON.stringify(lib))}catch(e){toast('Não consegui salvar neste navegador.')}syncSoon()};
 const state={hi:0,picks:[],cat:{},nudity:localStorage.getItem('cine_nud')!=='0',autoplay:localStorage.getItem('cine_auto')!=='0'};
 const norm=(r,type)=>({key:type+r.id,tmdb:r.id,type,title:r.title||r.name||'',year:(r.release_date||r.first_air_date||'').slice(0,4),poster:r.poster_path,backdrop:r.backdrop_path||null,overview:r.overview||''});
 const inLib=k=>lib.find(x=>x.key===k);
+const sameT=(a,b)=>!!norm2(a.title)&&norm2(a.title)===norm2(b.title)&&(!a.year||!b.year||String(a.year)===String(b.year))&&(a.type==='game')===(b.type==='game');
+const findLib=m=>inLib(m.key)||lib.find(l=>(m.tmdb&&l.tmdb===m.tmdb&&l.type===m.type)||(m.rawg&&l.rawg===m.rawg)||sameT(l,m))||null;
 const dur=m=>hrs(m.minutes);
 /* ---------- capas próprias (IndexedDB) e importação do sistema antigo ---------- */
 const idb=new Promise((ok,no)=>{const r=indexedDB.open('cinemateca',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -355,6 +372,15 @@ async function importRows(rows){let nw=0,up=0;const imgs=[];
     let tgt;if(L){OFF.forEach(k=>{const v=n[k];if(v!==undefined&&v!==null&&v!==''&&!(k==='minutes'&&!v))L[k]=v});tgt=L;up++}else{lib.push(n);tgt=n;nw++}
     if(img){tgt.own=true;imgs.push([tgt.key,img])}}
   await imgPutAll(imgs);save();renderViews();return[nw,up]}
+/* remover de propósito: guarda uma cópia (lixeira de 60 dias) e marca a exclusão como pedida pelo usuário */
+function removeItem(it){TRASH.unshift({item:{...it},t:Date.now()});saveTrash();DELS.add(it.key);saveDels();lib=lib.filter(x=>x.key!==it.key);save();try{cfg()}catch(e){}}
+function trashSheet(){const els=[el('h4','','Itens removidos')];
+  if(!TRASH.length)els.push(el('p','mu','Nenhum item removido nos últimos 60 dias.'));
+  TRASH.forEach(en=>{const it=en.item,row=el('div','card'),tx=el('div','rx'),b=el('button','btn','Restaurar');
+    tx.append(el('b','',it.title),el('span','mu',[it.year,TL[it.type],'removido em '+new Date(en.t).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')));
+    b.onclick=()=>{if(findLib(it)){toast('Já está na sua lista');return}lib.push(it);DELS.delete(it.key);saveDels();delete PUP[it.key];TRASH=TRASH.filter(x=>x!==en);saveTrash();NEW.add(it.key);save();renderViews();try{cfg()}catch(e){}try{uploadPosters()}catch(e){}toast('Restaurado');row.remove()};
+    row.append(tx,b);els.push(row)});
+  sheet(...els)}
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 const YEAR=new Date().getFullYear();
 const hrs=min=>min?Math.floor(min/60)+'h'+(min%60?' '+String(min%60).padStart(2,'0')+'min':''):'';
@@ -434,7 +460,7 @@ function findDup(n){const t=norm2(n.title);if(!t)return null;return lib.find(l=>
   return 1-lev(t,u)/Math.max(t.length,u.length)>=0.85})||null}
 /*PURE-END*/
 function fillCap(c,m){const l=inLib(m.key)||m,g=gens(l).filter(x=>x!=='Série').slice(0,2);
-  const r0=el('div','c0',l.title),r1=el('div','c1',[l.year,l.type==='tv'?'Série':l.type==='game'?(l.platforms||[]).slice(0,2).join(' / '):hrs(l.minutes)].filter(Boolean).join(' · '));if(l.type==='tv'&&(l.season||l.episode))r1.append(el('span','ep',' · T'+(l.season||'?')+' E'+(l.episode||'?')));
+  const r0=el('div','c0',l.title),r1=el('div','c1',[l.year,l.type==='tv'?'Série':l.type==='game'?(l.platforms||[]).slice(0,2).join(' / '):hrs(l.minutes)].filter(Boolean).join(' • '));if(l.type==='tv'&&(l.season||l.episode))r1.append(el('span','ep',' · T'+(l.season||'?')+' E'+(l.episode||'?')));
   const r2=el('div','c2');if(nud(l))r2.append(el('span','nud','Nudez'));r2.append(el('span','',g.join(' • ')));
   const r3=el('div','c3');if(l.imdb!=null)r3.append(el('span','imdb','IMDb'),el('b','',String(l.imdb)));if(l.rtc!=null)r3.append(el('span','','🍅 '+l.rtc+'%'));if(l.rtp!=null)r3.append(el('span','','🍿 '+l.rtp+'%'));if(l.type==='game'&&l.metacritic){const n=+l.metacritic;r3.append(el('span','mc '+(n>=75?'g':n>=50?'y':'r'),String(n)),el('span','','Metacritic'))}
   c.replaceChildren(r0,r1,r2,r3)}
@@ -444,7 +470,7 @@ function fillCap(c,m){const l=inLib(m.key)||m,g=gens(l).filter(x=>x!=='Série').
 function poster(m,bare){const p=el('button','pc');p.style.background='linear-gradient(160deg,var(--c6),var(--c16) 70%)';p.append(el('span','',m.title));
   const L=inLib(m.key)||m,ad=!L.own&&ADM[L.key],ps=L.type==='game'?gimg(L.poster):IMG+'w342'+L.poster;if(L.type==='game')p.classList.add('game');if(L.own||L.poster||ad){const im=el('img');im.alt='';im.loading='lazy';im.onload=()=>p.classList.add('img');im.onerror=()=>im.remove();p.append(im);
     if(L.own)imgGet(L.key).then(d=>{if(d)im.src='data:image/jpeg;base64,'+d;else if(L.poster)im.src=ps;else im.remove()});else if(ad)admImg(L.key).then(d=>{if(d)im.src=d;else if(L.poster)im.src=ps;else im.remove()});else im.src=ps}
-  p.setAttribute('aria-label',m.title);p.onclick=()=>details(inLib(m.key)||m);syncLeg(p,L);if(bare)return p;
+  p.setAttribute('aria-label',m.title);p.onclick=()=>details(findLib(m)||m);syncLeg(p,L);if(bare)return p;
   const w=el('div','pw'),cap=el('div','cap');w.append(p,cap);w._m=m;if(IO)IO.observe(w);fillCap(cap,m);getMeta(m).then(x=>{merge(m,x);fillCap(cap,m)});return w}
 
 /* ---------- destaque ---------- */
@@ -499,7 +525,7 @@ async function whereTo(m){if(m.type==='game')return false;if(WP[m.key])return WP
   try{if(!m.tmdb)await resolve(m);if(!m.tmdb)return false;
     const d=await api('/'+(m.type==='tv'?'tv':'movie')+'/'+m.tmdb+'/watch/providers'),b=(d.results||{}).BR||{};
     return WP[m.key]=[...new Set(['flatrate','free','ads'].flatMap(k=>(b[k]||[]).map(x=>x.provider_name)))]}catch(e){return null}}
-function details(m){const isG=m.type==='game',it=inLib(m.key),gal=isG&&m.rawg&&!(it&&it.own)?gameGallery(m):null,top=el('div',gal?'':'dt'),info=el('div'),h=el('h4','',m.title),l1=el('p','mu'),rts=el('div','rts'),sea=el('p','mu'),pl=el('p','mu'),mine=el('p','mu',it&&it.watched?(it.rating!=null?'Sua nota: '+it.rating:(isG?'Jogado, sem nota':'Assistido, sem nota')):'Ainda sem sua nota');
+function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key),gal=isG&&m.rawg&&!(it&&it.own)?gameGallery(m):null,top=el('div',gal?'':'dt'),info=el('div'),h=el('h4','',m.title),l1=el('p','mu'),rts=el('div','rts'),sea=el('p','mu'),pl=el('p','mu'),mine=el('p','mu',it&&it.watched?(it.rating!=null?'Sua nota: '+it.rating:(isG?'Jogado, sem nota':'Assistido, sem nota')):'Ainda sem sua nota');
   const paint=()=>{h.textContent=m.title;const g=gens(m).filter(x=>x!=='Série').join(', ')||(m.type==='tv'?'Série':isG?'Jogo':'Filme');
     l1.textContent=[m.year,g].filter(Boolean).join(' • ');if(nud(m))l1.append(' ',el('span','nud','Nudez'));
     const b=[];if(m.imdb!=null){const x=el('span');x.append(el('span','imdb','IMDb'),String(m.imdb));b.push(x)}
@@ -517,17 +543,17 @@ function details(m){const isG=m.type==='game',it=inLib(m.key),gal=isG&&m.rawg&&!
   whereTo(m).then(n=>{if(n===false){wh.style.display='none';return}if(n===null){wa.textContent='Não consegui carregar agora.';return}
     if(n.length){wb.replaceChildren(...n.map(x=>el('span','pill',x)));wh.replaceChildren(wl,wb,wt)}else{wa.textContent='Não encontrado em streaming no Brasil.';wh.replaceChildren(wl,wa,wt)}});
   const ex=[sin,wh];if(m.type==='tv'){const se=el('input'),epi=el('input'),b=el('button','btn','Salvar');se.type=epi.type='text';se.inputMode=epi.inputMode='numeric';se.placeholder='Temporada';epi.placeholder='Episódio';se.value=(it&&it.season)||'';epi.value=(it&&it.episode)||'';
-    b.onclick=async()=>{try{const x=await addItem(m);x.season=se.value.trim();x.episode=epi.value.trim();x.progress=x.season||x.episode?'T'+x.season+' E'+x.episode:'';save();toast('Progresso salvo');renderViews();closeSheet()}catch(e){toast('Não consegui salvar agora.')}};
+    b.onclick=async()=>{try{const x=it||await addItem(m);x.season=se.value.trim();x.episode=epi.value.trim();x.progress=x.season||x.episode?'T'+x.season+' E'+x.episode:'';save();toast('Progresso salvo');renderViews();closeSheet()}catch(e){toast('Não consegui salvar agora.')}};
     const r=el('div','ep2');r.append(se,epi,b);ex.push(el('div','lbl','Onde você parou'),r)}
-  const add=el('button','btn pri',it?'Remover da Minha Lista':'Adicionar à Minha Lista');
-  add.onclick=async()=>{if(it){lib=lib.filter(x=>x.key!==m.key);save();toast('Removido da Minha Lista');renderViews();closeSheet();return}
+  const add=el('button','btn'+(it?'':' pri'),it?'Já adicionado':'Adicionar à Minha Lista');
+  add.onclick=async()=>{if(it){toast('Já está na sua lista');return}
     add.disabled=true;add.textContent='Adicionando…';try{await addItem(m);toast('Adicionado à Minha Lista');renderViews();closeSheet()}catch(e){add.disabled=false;add.textContent='Adicionar à Minha Lista';toast('Não consegui adicionar agora. Verifique a internet.')}};
   const nota=el('input');nota.type='text';nota.inputMode='decimal';nota.placeholder='Sua nota de 0 a 10 (opcional)';nota.style.marginTop='14px';if(it&&it.rating!=null)nota.value=it.rating;
   const rate=el('button','btn',isG?'Marcar como jogado':'Marcar como assistido');
   rate.onclick=async()=>{const t=nota.value.trim().replace(',','.'),v=t===''?null:parseFloat(t);if(v!==null&&(isNaN(v)||v<0||v>10)){toast('Digite uma nota de 0 a 10');return}
-    rate.disabled=true;try{const x=await addItem(m);x.watched=true;x.rating=v;save();toast(v===null?(isG?'Marcado como jogado':'Marcado como assistido'):'Nota salva: '+v);renderViews();closeSheet()}catch(e){rate.disabled=false;toast('Não consegui salvar agora. Verifique a internet.')}};
+    rate.disabled=true;try{const x=it||await addItem(m);x.watched=true;x.rating=v;save();toast(v===null?(isG?'Marcado como jogado':'Marcado como assistido'):'Nota salva: '+v);renderViews();closeSheet()}catch(e){rate.disabled=false;toast('Não consegui salvar agora. Verifique a internet.')}};
   const row=el('div','row');row.append(add,rate);
-  const rcb=W&&ME&&(m.tmdb||m.rawg||(it&&(it.tmdb||it.rawg)))?el('button','btn','Recomendar a um amigo'):null;if(rcb){rcb.style.cssText='width:100%;margin-top:8px';rcb.onclick=()=>recSheet(m)}
+  const rcb=W&&ME?el('button','btn','Recomendar'):null;if(rcb){rcb.style.cssText='width:100%;margin-top:8px';rcb.onclick=()=>recSheet(m)}
   /* editar: gêneros manuais (qualquer título); título e pôster (itens da lista) */
   const ed=el('div','ed'),eb=el('button','btn','Editar título, pôster e gêneros ▾');eb.style.cssText='width:100%;margin-top:10px';ed.style.display='none';
   eb.onclick=()=>{const o=ed.style.display==='none';ed.style.display=o?'block':'none';eb.textContent='Editar título, pôster e gêneros '+(o?'▴':'▾')};
@@ -546,6 +572,8 @@ function details(m){const isG=m.type==='game',it=inLib(m.key),gal=isG&&m.rawg&&!
     if(it.own&&it.poster){const ob=el('button','btn','Pôster original');ob.onclick=async()=>{await imgPutAll([[it.key,null]]);it.own=false;save();renderViews();toast('Pôster original restaurado');closeSheet()};r2.append(ob)}
     if(adm&&ADM[it.key]){const ob2=el('button','btn','Pôster original');ob2.onclick=async()=>{try{await wk('/adminposter',{key:it.key,data:null});admSet(it.key,0,null);renderViews();toast('Pôster original restaurado para todos');closeSheet()}catch(e){toast('Sem conexão agora.')}};r2.append(ob2)}
     ed.append(el('div','lbl','Título'),r1,...(r2.children.length?[el('div','lbl','Pôster'),r2]:[]),f)}
+  if(it){const rm=el('button','btn',it.watched?'Remover das Avaliações':'Remover da Minha Lista');let arm=0;rm.style.cssText='width:100%;margin-top:14px';
+    rm.onclick=()=>{if(!arm){arm=1;rm.textContent='Toque de novo para remover';setTimeout(()=>{arm=0;rm.textContent=it.watched?'Remover das Avaliações':'Remover da Minha Lista'},4000);return}removeItem(it);toast('Removido');renderViews();closeSheet()};ed.append(rm)}
   const dd=m.type==='movie'&&W&&TOK?dddBlock(m,()=>{paint();cN.classList.toggle('on',nud(m))}):null;
   sheet(top,...ex,nota,row,...(rcb?[rcb]:[]),...(dd?[dd]:[]),eb,ed,noteBox(m))}
 
@@ -575,7 +603,7 @@ async function finishManual(items,imgs){const plan=[];
   for(let i=0;i<items.length;i++){const m=items[i],d=findDup(m);plan.push([m,d?await askDup(d,m,imgs[m.key],i+1,items.length):'add',d])}
   const put=[],addedM=[];let n=0;
   for(const[m,act,d]of plan){if(act==='old')continue;
-    if(act==='new'&&d){m.watched=d.watched;m.rating=d.rating;m.progress=d.progress||'';if(d.season)m.season=d.season;if(d.episode)m.episode=d.episode;m.added=d.added||m.added;lib=lib.filter(x=>x!==d)}
+    if(act==='new'&&d){m.watched=d.watched;m.rating=d.rating;m.progress=d.progress||'';if(d.season)m.season=d.season;if(d.episode)m.episode=d.episode;m.added=d.added||m.added;DELS.add(d.key);saveDels();lib=lib.filter(x=>x!==d)}
     lib.push(m);put.push([m.key,imgs[m.key]]);NEW.add(m.key);addedM.push(m);n++}
   await imgPutAll(put);save();renderViews();closeSheet();toast(n?n+(n>1?' títulos adicionados':' título adicionado'):'Nada foi adicionado');if(dddDone())addedM.filter(x=>x.type==='movie').forEach(x=>dddCheck(x).catch(()=>{}))}
 
@@ -750,7 +778,7 @@ $('#bSearch').onclick=()=>{if(W&&!TOK){guestMsg();return}const inp=el('input');i
   inp.oninput=go;
   const jb=chip('Jogo',false,()=>{gm=!gm;jb.classList.toggle('on',gm);inp.placeholder=gm?'Buscar jogo':'Buscar filme ou série';g.replaceChildren();go()}),jr=el('div','fbar');jr.append(jb);
   const man=el('button','btn','Não achou? Adicionar manualmente');man.style.cssText='width:100%;margin-top:10px';man.onclick=manualAdd;
-  sheet(el('h4','','Buscar'),inp,hb,jr,man,msg,g);paintH();inp.focus()};
+  jr.style.cssText='justify-content:flex-end;margin:0 0 8px';sheet(el('h4','','Buscar'),jr,inp,hb,man,msg,g);paintH();inp.focus()};
 function notifs(){const now=(state.cat['Lançamentos']||[]).length,l=todo().length,tv=todo().filter(m=>m.type==='tv'&&(m.progress||'').trim()).length;
   return[['🎬',now?now+' lançamentos em destaque':'Lançamentos','Confira a fileira Lançamentos.'],['📌',l?'Você tem '+l+' título'+(l>1?'s':'')+' na Minha Lista':'Sua Minha Lista está vazia',l?'Toque no dado para sortear um deles.':'Use a lupa para adicionar filmes e séries.'],['📺',tv?tv+' série'+(tv>1?'s':'')+' em andamento':'Nenhuma série em andamento','Acompanhe pela Minha Lista.']]}
 function badge(){const n=(localStorage.getItem('cine_nt')===new Date().toDateString()?0:notifs().length)+(INBOX.unseen||0);$('#nb').textContent=n;$('#nb').style.display=n?'':'none'}
@@ -763,11 +791,12 @@ function notifSheet(){const fr=[];
     ok.onclick=go(true);no.onclick=go(false);ac.append(ok,no);b.append(ac);c.append(el('i','','👥'),b);fr.push(c)});
   INBOX.recs.forEach(r=>{const it=r.item,c=el('div','nt'),th=el('div','pc img'),b=el('div'),ad=el('button','btn');
     th.style.cssText='flex:0 0 52px;width:52px;border-radius:8px;padding:0;background:linear-gradient(160deg,var(--c6),var(--c16) 70%)';
-    if(it.poster){const im=new Image();im.alt='';im.src=it.type==='game'?gimg(it.poster):IMG+'w185'+it.poster;th.append(im)}
+    if(it.manual){if(it.cover)wk('/friends/cover?id='+r.id).then(x=>{if(x&&x.data){const im=new Image();im.alt='';im.src='data:image/jpeg;base64,'+x.data;th.append(im)}}).catch(()=>{})}
+    else if(it.poster){const im=new Image();im.alt='';im.src=it.type==='game'?gimg(it.poster):IMG+'w185'+it.poster;th.append(im)}
     b.style.cssText='flex:1;min-width:0';b.append(el('div','mu',r.nick+' recomendou'),el('b','',it.title),el('div','mu',[TL[it.type],it.year].filter(Boolean).join(' · ')));
     ad.style.cssText='margin-top:6px;padding:7px 12px;font-size:12px;width:100%';
-    if(inLib(it.key)){ad.textContent='Já na sua lista';ad.disabled=true}else{ad.textContent='Adicionar à Minha Lista';
-      ad.onclick=async()=>{ad.disabled=true;ad.textContent='Adicionando…';try{await addItem({key:it.key,tmdb:it.tmdb,rawg:it.rawg,type:it.type,title:it.title,year:it.year,poster:it.poster});renderViews();ad.textContent='Na sua lista';toast('Adicionado à Minha Lista')}catch(e){ad.disabled=false;ad.textContent='Adicionar à Minha Lista';toast('Não consegui adicionar agora. Verifique a internet.')}}}
+    if(findLib({key:it.key,tmdb:it.tmdb,rawg:it.rawg,type:it.type,title:it.title,year:it.year})){ad.textContent='Já na sua lista';ad.disabled=true}else{ad.textContent='Adicionar à Minha Lista';
+      ad.onclick=async()=>{ad.disabled=true;ad.textContent='Adicionando…';try{if(it.manual){const n=mkManual({title:it.title,year:it.year,minutes:it.minutes,genres:it.genres||[],nudity:!!it.nudity,overview:it.overview||'',imdb:it.imdb??null,rtc:it.rtc??null,rtp:it.rtp??null,tv:it.type==='tv',game:it.type==='game',seasons:it.seasons},0),x=it.cover?await wk('/friends/cover?id='+r.id):null;n.own=!!(x&&x.data);lib.push(n);if(n.own)await imgPutAll([[n.key,x.data]]);NEW.add(n.key);save()}else await addItem({key:it.key,tmdb:it.tmdb,rawg:it.rawg,type:it.type,title:it.title,year:it.year,poster:it.poster});renderViews();ad.textContent='Na sua lista';toast('Adicionado à Minha Lista')}catch(e){ad.disabled=false;ad.textContent='Adicionar à Minha Lista';toast('Não consegui adicionar agora. Verifique a internet.')}}}
     b.append(ad);c.append(th,b);fr.push(c)});
   sheet(el('h4','','Notificações'),...fr,...notifs().map(([i,t,d])=>{const n=el('div','nt'),b=el('div');b.append(el('b','',t),el('div','mu',d));n.append(el('i','',i),b);return n}))}
 $('#bBell').onclick=()=>{localStorage.setItem('cine_nt',new Date().toDateString());notifSheet();
@@ -785,15 +814,17 @@ $('#dice').onclick=()=>{const d=$('#dice');d.classList.remove('roll');void d.off
 
 /* ---------- abas ---------- */
 let curTab='home';
-function go(v){if(curTab==='rate'&&v!=='rate'&&RVG){RVG=false;renderViews()}if(curTab==='list'&&v!=='list'){resetF();buildLC();renderList()}curTab=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
+function go(v){if(curTab==='rate'&&v!=='rate'&&(RVG||RY)){RVG=false;RY=null;renderViews()}if(curTab==='list'&&v!=='list'){resetF();buildLC();renderList()}curTab=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('nav>[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
-let RVG=false;
+let RVG=false,RY=null;
 const bandOf=r=>r==null?['b0','']:r>=9?['b1','crown']:r>=7.9?['b2','trophy']:r>=6?['b3','starw']:r>=4?['b4','thumbd']:['b5','skull'];
 function renderViews(){renderList();
-  const r=lib.filter(m=>m.watched&&(m.type==='game')===RVG).sort((a,b)=>(b.rating??-1)-(a.rating??-1)||a.title.localeCompare(b.title,'pt-BR'));
+  const r=lib.filter(m=>m.watched&&(m.type==='game')===RVG&&(!RY||String(m.year)===String(RY))).sort((a,b)=>(b.rating??-1)-(a.rating??-1)||a.title.localeCompare(b.title,'pt-BR'));
   const rg=el('div','rgrid');rg.append(...r.map(m=>{const bd=bandOf(m.rating),c=el('div','rc '+bd[0]),bg=el('div','rbg'),pp=poster(m,true);pp.onclick=null;bg.append(pp);const fr=el('img','rfr');fr.alt='';fr.src='m-'+bd[0]+'.webp';c.append(bg,fr);if(m.year)c.append(el('div','rty',m.year));
     c.append(el('div','rnn',m.rating!=null?String(m.rating).replace('.',','):'–'),el('div','rtt',m.title));c.onclick=()=>details(m);return c}));
-  const tg=el('div','fbar'),lf=el('button','','Filmes e séries');lf.style.cssText='font-size:14px;font-weight:700;padding:6px 2px;color:'+(RVG?'var(--c14);text-decoration:underline':'var(--c13)');lf.onclick=()=>{if(RVG){RVG=false;renderViews()}};tg.style.cssText='display:flex;align-items:center;justify-content:space-between;margin-top:0';tg.append(lf,chip('Jogos',RVG,()=>{RVG=!RVG;renderViews()}));
+  const tg=el('div','fbar'),lf=el('button','','Filmes e séries');lf.style.cssText='font-size:14px;font-weight:700;padding:6px 2px;color:'+(RVG?'var(--c14);text-decoration:underline':'var(--c13)');lf.onclick=()=>{if(RVG||RY){RVG=false;RY=null;renderViews()}};tg.style.cssText='display:flex;align-items:center;justify-content:space-between;margin-top:0';const yc=chip(RY?String(RY):'Ano ▾',!!RY,()=>{const ys=[...new Set(lib.filter(m=>m.watched&&(m.type==='game')===RVG).map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a),g=el('div','ys');
+    g.append(...(ys.length?ys.map(y=>chip(String(y),String(RY)===String(y),()=>{RY=y;closeSheet();renderViews()})):[el('p','mu','Nenhum título avaliado para filtrar.')]));sheet(el('h4','','Ano de lançamento'),g)}),lw=el('div');lw.style.cssText='display:flex;align-items:center;gap:12px';lw.append(lf,yc);
+  tg.append(lw,chip('Jogos',RVG,()=>{RVG=!RVG;RY=null;renderViews()}));
   $('#rateBox').replaceChildren(tg,...(r.length?[rg]:[el('p','empty',RVG?'Nenhum jogo avaliado ainda. Abra um jogo e marque como jogado.':'Nenhuma avaliação ainda. Abra um título e marque como assistido.')]));
   badge()}
 function cfg(){const box=$('#cfgBox');
@@ -811,8 +842,9 @@ function cfg(){const box=$('#cfgBox');
   const mc=el('div','card'),mt=el('b','','Adicionar Filmes/Séries/Jogos'),md=el('span','mu','Para títulos que a busca não encontrou. Só o título e o pôster são obrigatórios.'),mb=el('button','btn pri','+ Adicionar');mt.style.fontSize='15px';md.style.cssText='font-size:12.5px;line-height:1.4';mc.style.cssText='flex-direction:column;align-items:stretch';mb.style.cssText='width:100%;margin-top:4px';mb.onclick=manualAdd;mc.append(mt,md,mb);const tc=el('div','card'),ts=el('div','seg');tc.style.cssText='flex-direction:column;align-items:stretch';
   Object.keys(THEMES).forEach(k=>{const b=el('button','ch'+(curTheme()===k?' on':'')),d=el('i');d.style.cssText='display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:'+THEMES[k][1];b.append(d,THEMES[k][0]);
     b.onclick=()=>{setTheme(k);ts.querySelectorAll('.ch').forEach(x=>x.classList.remove('on'));b.classList.add('on')};ts.append(b)});
-  tc.append(el('span','','Tema de cores'),ts);const dc=dddCard();const fc=el('div','card'),ft=el('b','','Amigos'),fd=el('span','mu','Recomende filmes, séries e jogos para quem você conhece.'),fb=el('button','btn pri','Gerenciar amigos');ft.style.fontSize='15px';fd.style.cssText='font-size:12.5px;line-height:1.4';fc.style.cssText='flex-direction:column;align-items:stretch';fb.style.cssText='width:100%;margin-top:4px';fb.onclick=friendsSheet;fc.append(ft,fd,fb);
-  box.replaceChildren(...sw,mc,...(W&&ME?[fc]:[]),bk,tc,...(dc?[dc]:[]))}
+  tc.append(el('span','','Tema de cores'),ts);const dc=dddCard();const rc2=el('div','card'),rt2=el('b','','Itens removidos'),rd2=el('span','mu','Recupere títulos que você removeu nos últimos 60 dias.'),rb2=el('button','btn','Ver itens removidos'+(TRASH.length?' ('+TRASH.length+')':''));rt2.style.fontSize='15px';rd2.style.cssText='font-size:12.5px;line-height:1.4';rc2.style.cssText='flex-direction:column;align-items:stretch';rb2.style.cssText='width:100%;margin-top:4px';rb2.onclick=trashSheet;rc2.append(rt2,rd2,rb2);
+  const fc=el('div','card'),ft=el('b','','Amigos'),fd=el('span','mu','Recomende filmes, séries e jogos para quem você conhece.'),fb=el('button','btn pri','Gerenciar amigos');ft.style.fontSize='15px';fd.style.cssText='font-size:12.5px;line-height:1.4';fc.style.cssText='flex-direction:column;align-items:stretch';fb.style.cssText='width:100%;margin-top:4px';fb.onclick=friendsSheet;fc.append(ft,fd,fb);
+  box.replaceChildren(...sw,mc,...(W&&ME?[fc]:[]),rc2,bk,tc,...(dc?[dc]:[]))}
 
 /* ---------- "Ver todos": catálogo completo com busca ---------- */
 const disc=(t,p,x)=>api('/discover/'+t,{sort_by:'popularity.desc',page:p,include_adult:'false',...(t==='tv'?{without_genres:'10764|10767|10766|10763'}:{}),...x}).then(d=>(d.results||[]).filter(r=>!RL(r)).map(r=>norm(r,t)));
@@ -911,7 +943,9 @@ async function syncPush(){if(!TOK||!W)return;if(syncBusy){syncAgain=true;return}
   try{const cur=curEntries();
     const keys=new Set(cur.map(c=>c[0])),ch=cur.filter(([k,s])=>SNAP[k]!==hsh(s));
     for(let i=0;i<ch.length;i+=30){const part=ch.slice(i,i+30);await wk('/lib',{items:part.map(([,s])=>JSON.parse(s))});part.forEach(([k,s])=>SNAP[k]=hsh(s));persistSnap()}
-    for(const k of Object.keys(SNAP))if(!keys.has(k)){await wk('/lib/del',{key:k});delete SNAP[k];persistSnap()}
+    /* exclusões pedidas pelo usuário sempre valem; sumiço sem pedido só vale se forem poucos (senão é erro: o servidor guarda e devolve depois) */
+    const gone=Object.keys(SNAP).filter(k=>!keys.has(k)),exp=gone.filter(k=>DELS.has(k)),unk=gone.filter(k=>!DELS.has(k));
+    for(const k of [...exp,...(unk.length<=3?unk:[])]){await wk('/lib/del',{key:k});delete SNAP[k];DELS.delete(k);saveDels();persistSnap()}
   }catch(e){if(e.status===401)sessionEnd();else{clearTimeout(syncT);syncT=setTimeout(syncPush,30000)}}
   finally{syncBusy=false;if(syncAgain){syncAgain=false;syncSoon()}}}
 async function pullMerge(){const sv=(await wk('/lib')).lib||[],srv=new Set();
@@ -920,11 +954,13 @@ async function pullMerge(){const sv=(await wk('/lib')).lib||[],srv=new Set();
     if(s.key.startsWith('__note:')){const k=s.key.slice(7);if(NOTES[k]!==undefined&&SNAP[s.key]!==hsh(noteEntry(k)))continue;NOTES[k]=s.note;SNAP[s.key]=hsh(noteEntry(k));continue}
     if(s.key==='__prefs'){if(!Object.keys(ORD).length&&s.ord&&Object.keys(s.ord).length){ORD=s.ord;SNAP.__prefs=hsh(serPrefs())}continue}
     const{ddd,ovr,...it}=s,i=lib.findIndex(x=>x.key===it.key);
+    if(DELS.has(it.key))continue;
     if(i>=0&&dirty(it.key))continue;
     if(ddd)DDD[it.key]=ddd;if(ovr)OVR[it.key]=ovr;
     if(i>=0)lib[i]=it;else lib.push(it);
     SNAP[it.key]=hsh(serIt(it))}
-  for(const it of [...lib])if(!srv.has(it.key)&&SNAP[it.key]!==undefined&&!dirty(it.key)){lib.splice(lib.indexOf(it),1);delete SNAP[it.key]}
+  const rem=lib.filter(it=>!srv.has(it.key)&&SNAP[it.key]!==undefined&&!dirty(it.key));
+  if(rem.length<=3||rem.length<=lib.length*.1)rem.forEach(it=>{lib.splice(lib.indexOf(it),1);delete SNAP[it.key]});else rem.forEach(it=>{delete SNAP[it.key]}); /* sumiço em massa não é aceito: os itens são reenviados ao servidor */
   for(const k of Object.keys(NOTES)){const sk='__note:'+k;if(!srv.has(sk)&&SNAP[sk]!==undefined&&SNAP[sk]===hsh(noteEntry(k))){delete NOTES[k];delete SNAP[sk]}}
   persistLocal();persistSnap()}
 let posQ=Promise.resolve();
@@ -932,7 +968,7 @@ function posterUp(k,v){posQ=posQ.then(()=>wk('/poster',{key:k,data:v||null})).th
 async function uploadPosters(){const q=lib.filter(m=>m.own&&!PUP[m.key]);if(!q.length)return;toast('Enviando as capas para a sua conta…');let n=0;
   for(const m of q){const d=await imgLocal(m.key);if(d){try{await wk('/poster',{key:m.key,data:d});PUP[m.key]=1;n++;if(n%15===0)localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){if(e.status===401)return}}else PUP[m.key]=1}
   try{localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){}if(n)toast('Capas salvas na sua conta: '+n)}
-async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cp_notes','cp_adm','cp_nseed','cine_name'].forEach(k=>localStorage.removeItem(k));
+async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cp_notes','cp_adm','cp_nseed','cine_name','cp_trash','cp_del'].forEach(k=>localStorage.removeItem(k));TRASH=[];DELS=new Set();
   lib=[];DDD={};OVR={};ORD={};NOTES={};ADM={};META={};SNAP={};PUP={};imgMiss.clear();
   try{const db=await idb;await new Promise(ok=>{const t=db.transaction('img','readwrite');t.objectStore('img').clear();t.oncomplete=ok;t.onerror=ok})}catch(e){}}
 function refreshAll(){avatar();renderViews();buildLC();cfg();if(todo().length)setPicks(shuffle(todo()))}
@@ -1007,11 +1043,18 @@ async function usersSheet(){let list;try{list=(await wk('/admin/users')).users}c
       ac.append(rs,dl);row.append(ac)}
     els.push(row)});
   closeSheet();sheet(...els)}
-async function recSheet(m){const L=inLib(m.key)||m;let d;try{d=await wk('/friends')}catch(e){toast(e.message==='net'?'Sem conexão agora.':'Não consegui carregar os amigos.');return}
-  const els=[el('h4','','Recomendar a um amigo'),el('p','mu',m.title)];
+async function recIds(L){if(L.tmdb||L.rawg)return true;
+  try{if(L.type==='game'){const d=await gameApi('/games',{search:L.title,page_size:5}),rs=d.results||[],r=rs.find(x=>L.year&&String(x.released||'').slice(0,4)===String(L.year))||rs[0];if(!r)return false;L.rawg=r.id;if(!L.poster&&r.background_image)L.poster=r.background_image;if(inLib(L.key))save();return true}
+    await resolve(L);return !!L.tmdb}catch(e){return false}}
+const coverSmall=b=>new Promise(ok=>{const im=new Image();im.onload=()=>{const k=Math.min(1,300/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8).split(',')[1])};im.onerror=()=>ok('');im.src='data:image/jpeg;base64,'+b});
+async function recSheet(m){const L=inLib(m.key)||m,man=(L.tmdb||L.rawg)?false:(L.manual?true:!(await recIds(L)));let d;try{d=await wk('/friends')}catch(e){toast(e.message==='net'?'Sem conexão agora.':'Não consegui carregar os amigos.');return}
+  const els=[el('h4','','Recomendar'),el('p','mu',m.title)];
   if(!d.friends.length){els.push(el('p','mu','Você ainda não tem amigos. Adicione em Configurações > Amigos.'));const b=el('button','btn pri','Abrir Amigos');b.style.cssText='width:100%;margin-top:8px';b.onclick=friendsSheet;els.push(b)}
   d.friends.forEach(f=>{const b=el('button','btn',f.nick);b.style.cssText='width:100%;margin-top:8px';
-    b.onclick=async()=>{b.disabled=true;try{const r=await wk('/friends/send',{email:f.email,item:{key:L.key,type:L.type,title:L.title,year:L.year,poster:typeof L.poster==='string'?L.poster:'',tmdb:L.tmdb||null,rawg:L.rawg||null}});
+    b.onclick=async()=>{b.disabled=true;try{let item,cover='';
+      if(man){item={key:L.key,type:L.type,title:L.title,year:L.year,manual:true,minutes:L.minutes||0,genres:L.genres||[],overview:L.overview||'',imdb:L.imdb,rtc:L.rtc,rtp:L.rtp,nudity:nud(L),seasons:L.seasons||0};if(L.own){const dd=await imgGet(L.key);if(dd)cover=await coverSmall(dd)}}
+      else item={key:(L.type==='game'?'game'+L.rawg:L.type+L.tmdb),type:L.type,title:L.title,year:L.year,poster:typeof L.poster==='string'?L.poster:'',tmdb:L.tmdb||null,rawg:L.rawg||null};
+      const r=await wk('/friends/send',{email:f.email,item,...(cover?{cover}:{})});
       if(r.status==='recusado'){b.disabled=false;toast(f.nick+' não está recebendo recomendações.')}else{toast('Recomendação enviada para '+f.nick);closeSheet()}}catch(e){b.disabled=false;toast(ferr(e))}};els.push(b)});
   sheet(...els)}
 async function friendsSheet(){let d;try{d=await wk('/friends')}catch(e){toast(e.message==='net'?'Sem conexão agora.':'Não consegui carregar os amigos.');return}
