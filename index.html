@@ -156,6 +156,7 @@ html[data-theme="gold"] .ch.on span{color:#4a360a}
 .lge{min-height:18px;color:#fda4af;font-size:13px}
 .lgs{background:none;border:0;color:var(--c7);font-weight:600;font-size:14px;padding:8px}
 .pc.game img{object-position:center}
+.ch.sm{padding:5px 10px;font-size:12px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 .mc{flex:none;min-width:20px;height:16px;padding:0 4px;border-radius:3px;display:inline-grid;place-items:center;font-size:10.5px;font-weight:800;line-height:1;color:#111}.mc.g{background:#6c3}.mc.y{background:#fc3}.mc.r{background:#f33;color:#fff}
 #v-cfg h3>span:first-child{display:flex}
 .gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:14px}.gal::-webkit-scrollbar{display:none}
@@ -505,8 +506,13 @@ SECTIONS.forEach(s=>{const sh=el('div','sh'),h=el('h3');h.innerHTML=svg(s.icon);
    .catch(()=>{r.replaceChildren(el('p','mu','Não consegui carregar agora. Verifique a internet.'))});s._go=go;go()});
 
 /* ---------- painéis ---------- */
-function sheet(...els){const close=el('button','btn','Fechar');close.style.cssText='width:100%;margin-top:16px';close.onclick=closeSheet;$('#sheet').replaceChildren(...els,close);$('#ov').classList.add('on')}
-function closeSheet(){$('#ov').classList.remove('on')}
+function sheet(...els){const close=el('button','btn','Fechar');close.style.cssText='width:100%;margin-top:16px';close.onclick=closeSheet;$('#sheet').replaceChildren(...els,close);$('#ov').classList.add('on');hPush()}
+/* botão voltar do celular: fecha o painel aberto; numa aba que não é o Início, volta ao Início; só no Início sai do site */
+let IGN=0;const ovOn=()=>$('#ov').classList.contains('on');
+const hPush=()=>{try{if(!(history.state&&history.state.cin))history.pushState({cin:1},'')}catch(e){}};
+const hPop=()=>setTimeout(()=>{try{if(!ovOn()&&curTab==='home'&&history.state&&history.state.cin){IGN++;history.back()}}catch(e){}},0);
+function closeSheet(){$('#ov').classList.remove('on');hPop()}
+window.addEventListener('popstate',()=>{if(IGN>0){IGN--;return}if(ovOn()){$('#ov').classList.remove('on');if(curTab!=='home')hPush();return}if(curTab!=='home')go('home')});
 $('#ov').onclick=e=>{if(e.target.id==='ov')closeSheet()};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 function toast(t){const o=$('#toast');o.textContent=t;o.classList.add('on');clearTimeout(o._t);o._t=setTimeout(()=>o.classList.remove('on'),2200)}
 async function addGame(res){const has=inLib(res.key);if(has)return has;let x={};try{x=await gameMeta(res)}catch(e){}
@@ -545,8 +551,8 @@ function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key)
   const ex=[sin,wh];if(m.type==='tv'){const se=el('input'),epi=el('input'),b=el('button','btn','Salvar');se.type=epi.type='text';se.inputMode=epi.inputMode='numeric';se.placeholder='Temporada';epi.placeholder='Episódio';se.value=(it&&it.season)||'';epi.value=(it&&it.episode)||'';
     b.onclick=async()=>{try{const x=it||await addItem(m);x.season=se.value.trim();x.episode=epi.value.trim();x.progress=x.season||x.episode?'T'+x.season+' E'+x.episode:'';save();toast('Progresso salvo');renderViews();closeSheet()}catch(e){toast('Não consegui salvar agora.')}};
     const r=el('div','ep2');r.append(se,epi,b);ex.push(el('div','lbl','Onde você parou'),r)}
-  const add=el('button','btn'+(it?'':' pri'),it?'Já adicionado':'Adicionar à Minha Lista');
-  add.onclick=async()=>{if(it){toast('Já está na sua lista');return}
+  const add=el('button','btn pri',it?'Remover da Minha Lista':'Adicionar à Minha Lista');
+  add.onclick=async()=>{if(it){removeItem(it);toast('Removido da Minha Lista');renderViews();closeSheet();return}
     add.disabled=true;add.textContent='Adicionando…';try{await addItem(m);toast('Adicionado à Minha Lista');renderViews();closeSheet()}catch(e){add.disabled=false;add.textContent='Adicionar à Minha Lista';toast('Não consegui adicionar agora. Verifique a internet.')}};
   const nota=el('input');nota.type='text';nota.inputMode='decimal';nota.placeholder='Sua nota de 0 a 10 (opcional)';nota.style.marginTop='14px';if(it&&it.rating!=null)nota.value=it.rating;
   const rate=el('button','btn',isG?'Marcar como jogado':'Marcar como assistido');
@@ -572,8 +578,6 @@ function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key)
     if(it.own&&it.poster){const ob=el('button','btn','Pôster original');ob.onclick=async()=>{await imgPutAll([[it.key,null]]);it.own=false;save();renderViews();toast('Pôster original restaurado');closeSheet()};r2.append(ob)}
     if(adm&&ADM[it.key]){const ob2=el('button','btn','Pôster original');ob2.onclick=async()=>{try{await wk('/adminposter',{key:it.key,data:null});admSet(it.key,0,null);renderViews();toast('Pôster original restaurado para todos');closeSheet()}catch(e){toast('Sem conexão agora.')}};r2.append(ob2)}
     ed.append(el('div','lbl','Título'),r1,...(r2.children.length?[el('div','lbl','Pôster'),r2]:[]),f)}
-  if(it){const rm=el('button','btn',it.watched?'Remover das Avaliações':'Remover da Minha Lista');let arm=0;rm.style.cssText='width:100%;margin-top:14px';
-    rm.onclick=()=>{if(!arm){arm=1;rm.textContent='Toque de novo para remover';setTimeout(()=>{arm=0;rm.textContent=it.watched?'Remover das Avaliações':'Remover da Minha Lista'},4000);return}removeItem(it);toast('Removido');renderViews();closeSheet()};ed.append(rm)}
   const dd=m.type==='movie'&&W&&TOK?dddBlock(m,()=>{paint();cN.classList.toggle('on',nud(m))}):null;
   sheet(top,...ex,nota,row,...(rcb?[rcb]:[]),...(dd?[dd]:[]),eb,ed,noteBox(m))}
 
@@ -814,18 +818,24 @@ $('#dice').onclick=()=>{const d=$('#dice');d.classList.remove('roll');void d.off
 
 /* ---------- abas ---------- */
 let curTab='home';
-function go(v){if(curTab==='rate'&&v!=='rate'&&(RVG||RY)){RVG=false;RY=null;renderViews()}if(curTab==='list'&&v!=='list'){resetF();buildLC();renderList()}curTab=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
+function go(v){if(v!=='home')hPush();else hPop();if(curTab==='rate'&&v!=='rate'&&(RVG||RY||RG)){RVG=false;RY=null;RG=null;renderViews()}if(curTab==='list'&&v!=='list'){resetF();buildLC();renderList()}curTab=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('nav>[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
-let RVG=false,RY=null;
+let RVG=false,RY=null,RG=null;
 const bandOf=r=>r==null?['b0','']:r>=9?['b1','crown']:r>=7.9?['b2','trophy']:r>=6?['b3','starw']:r>=4?['b4','thumbd']:['b5','skull'];
 function renderViews(){renderList();
-  const r=lib.filter(m=>m.watched&&(m.type==='game')===RVG&&(!RY||String(m.year)===String(RY))).sort((a,b)=>(b.rating??-1)-(a.rating??-1)||a.title.localeCompare(b.title,'pt-BR'));
+  const base=()=>lib.filter(m=>m.watched&&(m.type==='game')===RVG),gOk=m=>!RG||gens(m).includes(RG),yOk=m=>!RY||String(m.year)===String(RY),
+    r=base().filter(m=>yOk(m)&&gOk(m)).sort((a,b)=>(b.rating??-1)-(a.rating??-1)||a.title.localeCompare(b.title,'pt-BR'));
   const rg=el('div','rgrid');rg.append(...r.map(m=>{const bd=bandOf(m.rating),c=el('div','rc '+bd[0]),bg=el('div','rbg'),pp=poster(m,true);pp.onclick=null;bg.append(pp);const fr=el('img','rfr');fr.alt='';fr.src='m-'+bd[0]+'.webp';c.append(bg,fr);if(m.year)c.append(el('div','rty',m.year));
     c.append(el('div','rnn',m.rating!=null?String(m.rating).replace('.',','):'–'),el('div','rtt',m.title));c.onclick=()=>details(m);return c}));
-  const tg=el('div','fbar'),lf=el('button','','Filmes e séries');lf.style.cssText='font-size:14px;font-weight:700;padding:6px 2px;color:'+(RVG?'var(--c14);text-decoration:underline':'var(--c13)');lf.onclick=()=>{if(RVG||RY){RVG=false;RY=null;renderViews()}};tg.style.cssText='display:flex;align-items:center;justify-content:space-between;margin-top:0';const yc=chip(RY?String(RY):'Ano ▾',!!RY,()=>{const ys=[...new Set(lib.filter(m=>m.watched&&(m.type==='game')===RVG).map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a),g=el('div','ys');
-    g.append(...(ys.length?ys.map(y=>chip(String(y),String(RY)===String(y),()=>{RY=y;closeSheet();renderViews()})):[el('p','mu','Nenhum título avaliado para filtrar.')]));sheet(el('h4','','Ano de lançamento'),g)}),lw=el('div');lw.style.cssText='display:flex;align-items:center;gap:12px';lw.append(lf,yc);
-  tg.append(lw,chip('Jogos',RVG,()=>{RVG=!RVG;RY=null;renderViews()}));
-  $('#rateBox').replaceChildren(tg,...(r.length?[rg]:[el('p','empty',RVG?'Nenhum jogo avaliado ainda. Abra um jogo e marque como jogado.':'Nenhuma avaliação ainda. Abra um título e marque como assistido.')]));
+  const tg=el('div','fbar'),lf=el('button','','Filmes e séries');lf.style.cssText='font-size:13px;font-weight:700;padding:6px 2px;white-space:nowrap;color:'+(RVG||RY||RG?'var(--c14);text-decoration:underline':'var(--c13)');lf.onclick=()=>{if(RVG||RY||RG){RVG=false;RY=null;RG=null;renderViews()}};tg.style.cssText='display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;margin:0 0 12px';
+  const yc=chip(RY?String(RY):'Ano ▾',!!RY,()=>{const ys=[...new Set(base().filter(gOk).map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a),g=el('div','ys');
+    g.append(...(ys.length?ys.map(y=>chip(String(y),String(RY)===String(y),()=>{RY=y;closeSheet();renderViews()})):[el('p','mu','Nenhum título avaliado para filtrar.')]));sheet(el('h4','','Ano de lançamento'),g)}),
+    gc=chip(RG?RG:'Gêneros ▾',!!RG,()=>{const gs=[...new Set(base().filter(yOk).flatMap(m=>gens(m)).filter(x=>x!=='Série'))].sort((a,b)=>a.localeCompare(b,'pt-BR')),g=el('div','fbar');
+    g.append(...(gs.length?gs.map(x=>chip(x,RG===x,()=>{RG=x;closeSheet();renderViews()})):[el('p','mu','Nenhum gênero para filtrar.')]));sheet(el('h4','','Gênero'),g)}),
+    jg=chip('Jogos',RVG,()=>{RVG=!RVG;RY=null;RG=null;renderViews()}),lw=el('div');lw.style.cssText='display:flex;align-items:center;gap:8px;min-width:0';
+  [yc,gc,jg].forEach(x=>{x.classList.add('sm')});jg.style.marginLeft='auto';
+  lw.append(lf,yc,gc);tg.append(lw,jg);
+  $('#rateBox').replaceChildren(tg,...(r.length?[rg]:[el('p','empty',RY||RG?'Nenhum título com esse filtro.':RVG?'Nenhum jogo avaliado ainda. Abra um jogo e marque como jogado.':'Nenhuma avaliação ainda. Abra um título e marque como assistido.')]));
   badge()}
 function cfg(){const box=$('#cfgBox');
   const sw=[].map(([k,ls,t])=>{const c=el('div','card'),s=el('button','sw'+(state[k]?' on':''));s.setAttribute('role','switch');s.setAttribute('aria-checked',state[k]);s.setAttribute('aria-label',t);
