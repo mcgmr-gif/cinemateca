@@ -3,10 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0514">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cinemateca">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script>(function(){try{var t=localStorage.getItem("cp_theme"),c={red:"#0a0203",gold:"#0f0b05"};if(c[t]){document.documentElement.setAttribute("data-theme",t);document.querySelector("meta[name=theme-color]").setAttribute("content",c[t])}}catch(e){}})()</script>
+<script>(function(){try{var t=localStorage.getItem("cp_theme"),c={red:"#000000",gold:"#000000"};if(c[t]){document.documentElement.setAttribute("data-theme",t);document.querySelector("meta[name=theme-color]").setAttribute("content",c[t])}}catch(e){}})()</script>
 <title>Cinemateca</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -821,7 +826,7 @@ let curTab='home';
 function go(v){if(v!=='home')hPush();else hPop();if(curTab==='rate'&&v!=='rate'&&(RVG||RY||RG)){RVG=false;RY=null;RG=null;renderViews()}if(curTab==='list'&&v!=='list'){resetF();buildLC();renderList()}curTab=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav>[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('nav>[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 let RVG=false,RY=null,RG=null;
-const bandOf=r=>r==null?['b0','']:r>=9?['b1','crown']:r>=7.9?['b2','trophy']:r>=6?['b3','starw']:r>=4?['b4','thumbd']:['b5','skull'];
+const bandOf=r=>r==null?['b0','']:r>=9?['b1','crown']:r>=8?['b2','trophy']:r>=6?['b3','starw']:r>=4?['b4','thumbd']:['b5','skull'];
 function renderViews(){renderList();
   const base=()=>lib.filter(m=>m.watched&&(m.type==='game')===RVG),gOk=m=>!RG||gens(m).includes(RG),yOk=m=>!RY||String(m.year)===String(RY),
     r=base().filter(m=>yOk(m)&&gOk(m)).sort((a,b)=>(b.rating??-1)-(a.rating??-1)||a.title.localeCompare(b.title,'pt-BR'));
@@ -902,7 +907,7 @@ function buildLC(){const inp=el('input');inp.type='search';inp.placeholder='Busc
   const els=[inp,seg,el('div','lbl','Gêneros'),gb,yb];
   if(!TY.game&&(TY.movie||!TY.tv)){const sb=el('div','fbar');SIZES.forEach(([k,t,h])=>{const b=chip('',F.size===k,set('size',k));b.append(el('b','',t),el('span','',' · '+h));sb.append(b)});els.push(el('div','lbl','Duração do filme'),sb)}
   LC.replaceChildren(...els)}
-const THEMES={purple:['Roxo','#a855f7','#0b0514'],red:['Vermelho','#e50914','#0a0203'],gold:['Dourado','#d4af37','#0f0b05']};
+const THEMES={purple:['Roxo','#a855f7','#000000'],red:['Vermelho','#e50914','#000000'],gold:['Dourado','#d4af37','#000000']};
 const curTheme=()=>{try{const t=localStorage.getItem('cp_theme');return THEMES[t]?t:'purple'}catch(e){return 'purple'}};
 function setTheme(k){if(!THEMES[k])k='purple';const h=document.documentElement;if(k==='purple')h.removeAttribute('data-theme');else h.setAttribute('data-theme',k);try{localStorage.setItem('cp_theme',k)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',THEMES[k][2])}
 const lmode=()=>TY.game?'g':TY.movie&&!TY.tv?'m':TY.tv&&!TY.movie?'t':'b';
@@ -1089,6 +1094,7 @@ function noteBox(m){const w=el('div'),ta=el('textarea'),st=el('div','mu');let t=
   w.style.marginTop='14px';w.append(el('div','lbl','Anotação'),ta,st);return w}
 window.addEventListener('online',()=>{if(TOK){if(ME)syncSoon();else acctStart()}});
 buildLC();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 paintIcons(document);avatar();renderViews();cfg();
 if(!W&&!C.TMDB_KEY){$('#hT').textContent='Configure o config.js';$('#hS').textContent='Preencha o WORKER_URL no arquivo config.js para carregar os filmes.'}
 else if(todo().length)setPicks(shuffle(todo()));
