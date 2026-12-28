@@ -540,7 +540,8 @@ async function whereTo(m){if(m.type==='game')return false;if(WP[m.key])return WP
     return WP[m.key]=[...new Set(['flatrate','free','ads'].flatMap(k=>(b[k]||[]).map(x=>x.provider_name)))]}catch(e){return null}}
 const GS='Roteiro,Atuação,Direção,Diálogos,Trilha sonora,Fotografia,Cenários,Figurino,Personagens,Originalidade,Emoção,Imersão,Efeitos visuais'.split(','),GP=[...GS,'Ambientação','Bom ritmo','Humor','Surpreendeu','Dublagem'],GN=[...GS,'Final','Ambientação','Arrastado','Confuso','Humor forçado','Previsível'];
 /* "O que achei": fica guardado no próprio item (item.gosto), então sincroniza e entra no backup junto com ele */
-function gostoBox(m){const old=(inLib(m.key)||{}).gosto,G=old?JSON.parse(JSON.stringify(old)):{};G.g=G.g||[];G.r=G.r||[];
+const prevGet=()=>{try{return JSON.parse(localStorage.getItem('cp_prev')||'{}')}catch(e){return{}}},prevSet=(k,v)=>{try{const o=prevGet();o[k]=v;localStorage.setItem('cp_prev',JSON.stringify(o))}catch(e){}};
+function gostoBox(m){const old=(inLib(m.key)||{}).gosto,G=old?JSON.parse(JSON.stringify(old)):{};G.g=G.g||[];G.r=G.r||[];if(!G.pv){const s=prevGet()[m.key];if(s)G.pv=s}
   const used=()=>!!(G.g.length||G.r.length||G.v!=null||G.d!=null||G.pv),keep=x=>{if(x&&(used()||x.gosto)){x.gosto=G;save()}},put=()=>keep(inLib(m.key));
   const box=el('div'),top=el('div'),btn=el('button','ch','O que achei ▾'),p=el('div');top.style.cssText='text-align:right;margin-top:8px';p.hidden=true;top.append(btn);
   btn.onclick=()=>{p.hidden=!p.hidden;btn.textContent='O que achei '+(p.hidden?'▾':'▴')};
@@ -553,11 +554,13 @@ function gostoBox(m){const old=(inLib(m.key)||{}).gosto,G=old?JSON.parse(JSON.st
 /* "Vou gostar?": o Worker junta os dados do filme e o seu histórico e pede a análise ao Gemini */
 const VD={gostar:['ok','Boa chance de gostar'],tende_sim:['ok','Tende a gostar'],tende_nao:['no','Tende a não gostar'],odiar:['no','Alta chance de odiar, não perca seu tempo'],naosei:['','Ainda não sei: falta informação']};
 function gostoBlock(m,gb){const box=el('div'),b=el('button','btn','Vou gostar?'),res=el('div','res');box.style.marginTop='10px';b.style.cssText='width:100%;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';res.hidden=true;
-  const show=a=>{const v=VD[a.l]||VD.naosei;res.hidden=false;res.className='res '+v[0];res.replaceChildren(el('b','',v[1]),el('div','',['Confiança: '+a.c,...(a.pro||[]).map(x=>'👍 '+x),...(a.contra||[]).map(x=>'👎 '+x)].join('\n')))};
-  if(gb.G.pv)show(gb.G.pv);
-  b.onclick=async()=>{b.disabled=true;b.textContent='Analisando…';try{if(!m.tmdb)await resolve(m);if(!m.tmdb)throw new Error('Não achei este filme no TMDB.');
+  const show=a=>{const v=VD[a.l]||VD.naosei;res.hidden=false;res.className='res '+v[0];res.replaceChildren(el('b','',v[1]),el('div','',['Confiança: '+a.c,...(a.pro||[]).map(x=>'👍 '+x),...(a.contra||[]).map(x=>'👎 '+x),...(a.lite?['Feita pelo modelo menor. Toque em "Vou gostar?" para tentar de novo.']:[])].join('\n')));
+    const o=el('button','ch','Ocultar'),w=el('div');w.style.cssText='text-align:right;margin-top:6px';o.style.cssText='padding:4px 11px;font-size:11.5px';o.onclick=()=>{res.hidden=true;if(gb.G.pv){gb.G.pv.h=1;store()}};w.append(o);res.append(w)};
+  const store=()=>{prevSet(m.key,gb.G.pv);gb.keep(inLib(m.key))};
+  if(gb.G.pv&&!gb.G.pv.h)show(gb.G.pv);
+  b.onclick=async()=>{const old=gb.G.pv;if(old&&res.hidden){delete old.h;show(old);store();return}b.disabled=true;b.textContent='Analisando…';try{if(!m.tmdb)await resolve(m);if(!m.tmdb)throw new Error('Não achei este filme no TMDB.');
       const hist=lib.filter(x=>x.key!==m.key&&x.type!=='game'&&x.watched&&(x.rating!=null||x.gosto)).sort((a,c)=>c.added-a.added).slice(0,200).map(x=>{const g=x.gosto||{};return{t:x.title,y:x.year,n:x.rating,g:g.g,r:g.r,v:g.v,d:g.d}});
-      const a=await wk('/gosto',{tmdb:m.tmdb,hist});gb.G.pv={...a,at:Date.now()};show(a);gb.keep(inLib(m.key))}
+      const a=await wk('/gosto',{tmdb:m.tmdb,hist});gb.G.pv={...a,at:Date.now()};show(a);store();if(old)toast('Análise atualizada')}
     catch(e){toast(e.message==='net'?'Sem conexão agora.':e.message)}b.disabled=false;b.textContent='Vou gostar?'};
   box.append(b,res);return box}
 function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key),gal=isG&&m.rawg&&!(it&&it.own)?gameGallery(m):null,top=el('div',gal?'':'dt'),info=el('div'),h=el('h4','',m.title),l1=el('p','mu'),rts=el('div','rts'),sea=el('p','mu'),pl=el('p','mu'),mine=el('p','mu',it&&it.watched?(it.rating!=null?'Sua nota: '+it.rating:(isG?'Jogado, sem nota':'Assistido, sem nota')):'Ainda sem sua nota');
@@ -1009,7 +1012,7 @@ function posterUp(k,v){posQ=posQ.then(()=>wk('/poster',{key:k,data:v||null})).th
 async function uploadPosters(){const q=lib.filter(m=>m.own&&!PUP[m.key]);if(!q.length)return;toast('Enviando as capas para a sua conta…');let n=0;
   for(const m of q){const d=await imgLocal(m.key);if(d){try{await wk('/poster',{key:m.key,data:d});PUP[m.key]=1;n++;if(n%15===0)localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){if(e.status===401)return}}else PUP[m.key]=1}
   try{localStorage.setItem('cp_pup',JSON.stringify(PUP))}catch(e){}if(n)toast('Capas salvas na sua conta: '+n)}
-async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cp_notes','cp_adm','cp_nseed','cine_name','cp_trash','cp_del'].forEach(k=>localStorage.removeItem(k));TRASH=[];DELS=new Set();
+async function wipeLocal(){['cp_lib','cp_ddd','cp_ddd_done','cp_meta','cp_ord','cp_ovr','cp_snap','cp_pup','cp_acct','cp_tok','cp_notes','cp_adm','cp_nseed','cine_name','cp_trash','cp_del','cp_prev'].forEach(k=>localStorage.removeItem(k));TRASH=[];DELS=new Set();
   lib=[];DDD={};OVR={};ORD={};NOTES={};ADM={};META={};SNAP={};PUP={};imgMiss.clear();
   try{const db=await idb;await new Promise(ok=>{const t=db.transaction('img','readwrite');t.objectStore('img').clear();t.oncomplete=ok;t.onerror=ok})}catch(e){}}
 function refreshAll(){avatar();renderViews();buildLC();cfg();if(todo().length)setPicks(shuffle(todo()))}
