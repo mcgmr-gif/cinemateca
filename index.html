@@ -195,6 +195,8 @@ html[data-theme="gold"] .ch.on span{color:#4a360a}
 .pw .cap .c1{color:var(--c13);font-weight:500}
 .pw .cap .c2{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}.pw .cap .c2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pw .cap .c3{padding-top:4px;flex-wrap:nowrap;white-space:nowrap;min-height:19px;color:var(--c5)}
+.w{display:flex;flex-wrap:wrap;gap:6px}.w .ch{padding:6px 11px;font-size:12px}.w.g .ch{border-color:#22c55e88;color:#bbf7d0}.w.r .ch{border-color:#ef444488;color:#fecaca}.w.g .ch.on{background:#15803d;color:#fff}.w.r .ch.on{background:#b91c1c;color:#fff}
+.res{margin-top:8px;padding:12px;border-radius:14px;background:rgba(var(--r8),.8);border:1px solid rgba(var(--r3),.4);font-size:13px;line-height:1.6;white-space:pre-line}.res.ok{border-color:#22c55e}.res.no{border-color:#ef4444}
 </style>
 </head>
 <body>
@@ -367,7 +369,7 @@ const imgPutAll=list=>imgPutLocal(list).then(()=>{if(TOK&&W)list.forEach(([k,v])
 async function resolve(m){try{const t=m.type==='tv'?'tv':'movie',yr=m.year?(t==='tv'?{first_air_date_year:m.year}:{year:m.year}):{};
   let r=((await api('/search/'+t,{query:m.title,...yr})).results||[])[0];if(!r&&m.year)r=((await api('/search/'+t,{query:m.title})).results||[])[0];
   if(r){m.tmdb=r.id;if(!m.poster)m.poster=r.poster_path;if(inLib(m.key))save()}}catch(e){}}
-const OFF=['title','year','minutes','genres','nudity','leg','imdb','rtc','rtp','watched','rating','progress','season','episode','type'];
+const OFF=['gosto','title','year','minutes','genres','nudity','leg','imdb','rtc','rtp','watched','rating','progress','season','episode','type'];
 function fromOld(o){const g=(o.userGenres&&o.userGenres.length?o.userGenres:o.genres)||[],tv=g.includes('Série');
   return{key:'old:'+o.id,type:tv?'tv':'movie',title:o.title,year:String(o.year||''),minutes:o.minutes||0,genres:[...new Set((tv?['Série']:[]).concat(g.filter(x=>x!=='Série'&&x!=='Nudez')))],
     nudity:g.includes('Nudez'),imdb:o.imdb??null,rtc:o.rt??null,rtp:o.rtp??null,watched:!!o.watched,rating:o.rating??null,progress:o.progress||'',added:o.added||Date.now()}}
@@ -536,6 +538,28 @@ async function whereTo(m){if(m.type==='game')return false;if(WP[m.key])return WP
   try{if(!m.tmdb)await resolve(m);if(!m.tmdb)return false;
     const d=await api('/'+(m.type==='tv'?'tv':'movie')+'/'+m.tmdb+'/watch/providers'),b=(d.results||{}).BR||{};
     return WP[m.key]=[...new Set(['flatrate','free','ads'].flatMap(k=>(b[k]||[]).map(x=>x.provider_name)))]}catch(e){return null}}
+const GS='Roteiro,Atuação,Direção,Diálogos,Trilha sonora,Fotografia,Cenários,Figurino,Personagens,Originalidade,Emoção,Imersão,Efeitos visuais'.split(','),GP=[...GS,'Ambientação','Bom ritmo','Humor','Surpreendeu','Dublagem'],GN=[...GS,'Final','Ambientação','Arrastado','Confuso','Humor forçado','Previsível'];
+/* "O que achei": fica guardado no próprio item (item.gosto), então sincroniza e entra no backup junto com ele */
+function gostoBox(m){const old=(inLib(m.key)||{}).gosto,G=old?JSON.parse(JSON.stringify(old)):{};G.g=G.g||[];G.r=G.r||[];
+  const used=()=>!!(G.g.length||G.r.length||G.v!=null||G.d!=null||G.pv),keep=x=>{if(x&&(used()||x.gosto)){x.gosto=G;save()}},put=()=>keep(inLib(m.key));
+  const box=el('div'),top=el('div'),btn=el('button','ch','O que achei ▾'),p=el('div');top.style.cssText='text-align:right;margin-top:8px';p.hidden=true;top.append(btn);
+  btn.onclick=()=>{p.hidden=!p.hidden;btn.textContent='O que achei '+(p.hidden?'▾':'▴')};
+  const all=[],paint=()=>all.forEach(f=>f());
+  const words=(cls,k,o,list)=>{const w=el('div','w '+cls);list.forEach(t=>{const b=chip(t,false,()=>{const i=G[k].indexOf(t);if(i<0){G[k].push(t);G[o]=G[o].filter(x=>x!==t)}else G[k].splice(i,1);paint();put()});all.push(()=>b.classList.toggle('on',G[k].includes(t)));w.append(b)});return w};
+  const yn=k=>{const w=el('div','w');[['Sim',true],['Não',false]].forEach(([t,v])=>{const b=chip(t,false,()=>{G[k]=G[k]===v?null:v;paint();put()});all.push(()=>b.classList.toggle('on',G[k]===v));w.append(b)});return w};
+  p.append(el('div','lbl','Gostei'),words('g','g','r',GP),el('div','lbl','Não gostei'),words('r','r','g',GN),el('div','lbl','Valeu o tempo?'),yn('v'),el('div','lbl','Veria de novo?'),yn('d'));
+  if(!inLib(m.key)){const h=el('p','mu','As marcações são salvas quando você adicionar ou marcar como assistido.');h.style.cssText='font-size:12px;margin-top:6px';p.append(h)}
+  paint();box.append(top,p);return{box,G,keep}}
+/* "Vou gostar?": o Worker junta os dados do filme e o seu histórico e pede a análise ao Gemini */
+const VD={gostar:['ok','Boa chance de gostar'],tende_sim:['ok','Tende a gostar'],tende_nao:['no','Tende a não gostar'],odiar:['no','Alta chance de odiar, não perca seu tempo'],naosei:['','Ainda não sei: falta informação']};
+function gostoBlock(m,gb){const box=el('div'),b=el('button','btn','Vou gostar?'),res=el('div','res');box.style.marginTop='10px';b.style.cssText='width:100%;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';res.hidden=true;
+  const show=a=>{const v=VD[a.l]||VD.naosei;res.hidden=false;res.className='res '+v[0];res.replaceChildren(el('b','',v[1]),el('div','',['Confiança: '+a.c,...(a.pro||[]).map(x=>'👍 '+x),...(a.contra||[]).map(x=>'👎 '+x)].join('\n')))};
+  if(gb.G.pv)show(gb.G.pv);
+  b.onclick=async()=>{b.disabled=true;b.textContent='Analisando…';try{if(!m.tmdb)await resolve(m);if(!m.tmdb)throw new Error('Não achei este filme no TMDB.');
+      const hist=lib.filter(x=>x.key!==m.key&&x.type!=='game'&&x.watched&&(x.rating!=null||x.gosto)).sort((a,c)=>c.added-a.added).slice(0,200).map(x=>{const g=x.gosto||{};return{t:x.title,y:x.year,n:x.rating,g:g.g,r:g.r,v:g.v,d:g.d}});
+      const a=await wk('/gosto',{tmdb:m.tmdb,hist});gb.G.pv={...a,at:Date.now()};show(a);gb.keep(inLib(m.key))}
+    catch(e){toast(e.message==='net'?'Sem conexão agora.':e.message)}b.disabled=false;b.textContent='Vou gostar?'};
+  box.append(b,res);return box}
 function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key),gal=isG&&m.rawg&&!(it&&it.own)?gameGallery(m):null,top=el('div',gal?'':'dt'),info=el('div'),h=el('h4','',m.title),l1=el('p','mu'),rts=el('div','rts'),sea=el('p','mu'),pl=el('p','mu'),mine=el('p','mu',it&&it.watched?(it.rating!=null?'Sua nota: '+it.rating:(isG?'Jogado, sem nota':'Assistido, sem nota')):'Ainda sem sua nota');
   const paint=()=>{h.textContent=m.title;const g=gens(m).filter(x=>x!=='Série').join(', ')||(m.type==='tv'?'Série':isG?'Jogo':'Filme');
     l1.textContent=[m.year,g].filter(Boolean).join(' • ');if(nud(m))l1.append(' ',el('span','nud','Nudez'));
@@ -553,25 +577,27 @@ function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key)
   wh.append(wl,wa);if((m.manual&&!m.tmdb)||isG)wh.style.display='none';
   whereTo(m).then(n=>{if(n===false){wh.style.display='none';return}if(n===null){wa.textContent='Não consegui carregar agora.';return}
     if(n.length){wb.replaceChildren(...n.map(x=>el('span','pill',x)));wh.replaceChildren(wl,wb,wt)}else{wa.textContent='Não encontrado em streaming no Brasil.';wh.replaceChildren(wl,wa,wt)}});
+  const gb=m.type!=='game'?gostoBox(m):null;
   const ex=[sin,wh];if(m.type==='tv'){const se=el('input'),epi=el('input'),b=el('button','btn','Salvar');se.type=epi.type='text';se.inputMode=epi.inputMode='numeric';se.placeholder='Temporada';epi.placeholder='Episódio';se.value=(it&&it.season)||'';epi.value=(it&&it.episode)||'';
     b.onclick=async()=>{try{const x=it||await addItem(m);x.season=se.value.trim();x.episode=epi.value.trim();x.progress=x.season||x.episode?'T'+x.season+' E'+x.episode:'';save();toast('Progresso salvo');renderViews();closeSheet()}catch(e){toast('Não consegui salvar agora.')}};
     const r=el('div','ep2');r.append(se,epi,b);ex.push(el('div','lbl','Onde você parou'),r)}
   const add=el('button','btn pri',it?'Remover da Minha Lista':'Adicionar à Minha Lista');
   add.onclick=async()=>{if(it){removeItem(it);toast('Removido da Minha Lista');renderViews();closeSheet();return}
-    add.disabled=true;add.textContent='Adicionando…';try{await addItem(m);toast('Adicionado à Minha Lista');renderViews();closeSheet()}catch(e){add.disabled=false;add.textContent='Adicionar à Minha Lista';toast('Não consegui adicionar agora. Verifique a internet.')}};
+    add.disabled=true;add.textContent='Adicionando…';try{const x=await addItem(m);if(gb)gb.keep(x);toast('Adicionado à Minha Lista');renderViews();closeSheet()}catch(e){add.disabled=false;add.textContent='Adicionar à Minha Lista';toast('Não consegui adicionar agora. Verifique a internet.')}};
   const nota=el('input');nota.type='text';nota.inputMode='decimal';nota.placeholder='Sua nota de 0 a 10 (opcional)';nota.style.marginTop='14px';if(it&&it.rating!=null)nota.value=it.rating;
   const rate=el('button','btn',isG?'Marcar como jogado':'Marcar como assistido');
   rate.onclick=async()=>{const t=nota.value.trim().replace(',','.'),v=t===''?null:parseFloat(t);if(v!==null&&(isNaN(v)||v<0||v>10)){toast('Digite uma nota de 0 a 10');return}
-    rate.disabled=true;try{const x=it||await addItem(m);x.watched=true;x.rating=v;save();toast(v===null?(isG?'Marcado como jogado':'Marcado como assistido'):'Nota salva: '+v);renderViews();closeSheet()}catch(e){rate.disabled=false;toast('Não consegui salvar agora. Verifique a internet.')}};
+    rate.disabled=true;try{const x=it||await addItem(m);x.watched=true;x.rating=v;if(gb)gb.keep(x);save();toast(v===null?(isG?'Marcado como jogado':'Marcado como assistido'):'Nota salva: '+v);renderViews();closeSheet()}catch(e){rate.disabled=false;toast('Não consegui salvar agora. Verifique a internet.')}};
   const row=el('div','row');row.append(add,rate);
   const rcb=W&&ME?el('button','btn','Recomendar'):null;if(rcb){rcb.style.cssText='width:100%;margin-top:8px';rcb.onclick=()=>recSheet(m)}
+  const vg=m.type==='movie'&&W&&TOK?gostoBlock(m,gb):null;
   /* editar: gêneros manuais (qualquer título); título e pôster (itens da lista) */
   const ed=el('div','ed'),eb=el('button','btn','Editar título, pôster e gêneros ▾');eb.style.cssText='width:100%;margin-top:10px';ed.style.display='none';
   eb.onclick=()=>{const o=ed.style.display==='none';ed.style.display=o?'block':'none';eb.textContent='Editar título, pôster e gêneros '+(o?'▴':'▾')};
-  const gb=el('div','fbar'),cN=chip('Nudez',nud(m),()=>{const v=!nud(m);setFlag(m,'nudity',v);cN.classList.toggle('on',v);paint();renderViews()}),
+  const gf=el('div','fbar'),cN=chip('Nudez',nud(m),()=>{const v=!nud(m);setFlag(m,'nudity',v);cN.classList.toggle('on',v);paint();renderViews()}),
     cX=chip('Natal',gens(m).includes('Natal'),()=>{const v=!gens(m).includes('Natal');setFlag(m,'natal',v);cX.classList.toggle('on',v);paint();renderViews()});
   const cL=chip('Legendado',leg(m),()=>{const v=!leg(m);setFlag(m,'leg',v);cL.classList.toggle('on',v);syncLeg(top.querySelector('.pc'),m);renderViews()});
-  gb.append(cN,cX,cL);ed.append(el('div','lbl','Gêneros manuais'),gb);
+  gf.append(cN,cX,cL);ed.append(el('div','lbl','Gêneros manuais'),gf);
   if(it){const ti=el('input');ti.type='text';ti.value=it.title;ti.placeholder='Título';const sb=el('button','btn','Salvar título');
     sb.onclick=()=>{const v=ti.value.trim();if(!v){toast('O título não pode ficar vazio.');return}it.title=v;save();renderViews();paint();toast('Título salvo')};
     const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const pb=el('button','btn','Trocar pôster');pb.onclick=()=>f.click();
@@ -584,7 +610,7 @@ function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key)
     if(adm&&ADM[it.key]){const ob2=el('button','btn','Pôster original');ob2.onclick=async()=>{try{await wk('/adminposter',{key:it.key,data:null});admSet(it.key,0,null);renderViews();toast('Pôster original restaurado para todos');closeSheet()}catch(e){toast('Sem conexão agora.')}};r2.append(ob2)}
     ed.append(el('div','lbl','Título'),r1,...(r2.children.length?[el('div','lbl','Pôster'),r2]:[]),f)}
   const dd=m.type==='movie'&&W&&TOK?dddBlock(m,()=>{paint();cN.classList.toggle('on',nud(m))}):null;
-  sheet(top,...ex,nota,row,...(rcb?[rcb]:[]),...(dd?[dd]:[]),eb,ed,noteBox(m))}
+  sheet(top,...ex,nota,...(gb?[gb.box]:[]),row,...(rcb?[rcb]:[]),...(vg?[vg]:[]),...(dd?[dd]:[]),eb,ed,noteBox(m))}
 
 function thumbEl(d){const th=el('div','pc');th.style.background='linear-gradient(160deg,var(--c6),var(--c16) 70%)';if(d){const im=new Image();im.alt='';im.src='data:image/jpeg;base64,'+d;th.append(im);th.classList.add('img')}return th}
 const mkManual=(o,i)=>({key:'man:'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),type:o.game?'game':o.tv?'tv':'movie',title:o.title,year:o.year,minutes:o.game?0:o.minutes,genres:o.tv&&!o.game?['Série',...o.genres.filter(x=>x!=='Série')]:o.genres,nudity:o.nudity,overview:o.overview,imdb:o.imdb,rtc:o.rtc,rtp:o.rtp,watched:false,rating:null,progress:'',added:Date.now(),own:true,manual:true,...(o.tv&&o.seasons?{seasons:o.seasons}:{})});
