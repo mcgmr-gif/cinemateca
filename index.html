@@ -541,16 +541,17 @@ async function whereTo(m){if(m.type==='game')return false;if(WP[m.key])return WP
 const GS='Roteiro,Atuação,Direção,Diálogos,Trilha sonora,Fotografia,Cenários,Figurino,Personagens,Originalidade,Emoção,Imersão,Efeitos visuais'.split(','),GP=[...GS,'Ambientação','Bom ritmo','Humor','Surpreendeu','Dublagem'],GN=[...GS,'Final','Ambientação','Arrastado','Confuso','Humor forçado','Previsível'];
 /* "O que achei": fica guardado no próprio item (item.gosto), então sincroniza e entra no backup junto com ele */
 const prevGet=()=>{try{return JSON.parse(localStorage.getItem('cp_prev')||'{}')}catch(e){return{}}},prevSet=(k,v)=>{try{const o=prevGet();o[k]=v;localStorage.setItem('cp_prev',JSON.stringify(o))}catch(e){}};
-function gostoBox(m){const old=(inLib(m.key)||{}).gosto,G=old?JSON.parse(JSON.stringify(old)):{};G.g=G.g||[];G.r=G.r||[];if(!G.pv){const s=prevGet()[m.key];if(s)G.pv=s}
-  const used=()=>!!(G.g.length||G.r.length||G.v!=null||G.d!=null||G.pv),keep=x=>{if(x&&(used()||x.gosto)){x.gosto=G;save()}},put=()=>keep(inLib(m.key));
+function gostoBox(m){const nk='gosto:'+m.key,old=(inLib(m.key)||{}).gosto||NOTES[nk],G=old?JSON.parse(JSON.stringify(old)):{};G.g=G.g||[];G.r=G.r||[];{const s=prevGet()[m.key];if(s&&(!G.pv||s.at>=G.pv.at))G.pv=s}
+  const used=()=>!!(G.g.length||G.r.length||G.v!=null||G.d!=null||G.pv),keep=x=>{if(x&&(used()||x.gosto)){x.gosto=G;save();if(NOTES[nk]){delete NOTES[nk];saveNotes()}}},
+  /* título fora da lista: guarda junto das anotações (sincroniza e entra no backup) */
+  put=()=>{const L=inLib(m.key);if(L)return keep(L);if(used())NOTES[nk]={...G,t:m.title,y:m.year};else delete NOTES[nk];saveNotes()};
   const box=el('div'),top=el('div'),btn=el('button','ch','O que achei ▾'),p=el('div');top.style.cssText='text-align:right;margin-top:8px';p.hidden=true;top.append(btn);
   btn.onclick=()=>{p.hidden=!p.hidden;btn.textContent='O que achei '+(p.hidden?'▾':'▴')};
   const all=[],paint=()=>all.forEach(f=>f());
   const words=(cls,k,o,list)=>{const w=el('div','w '+cls);list.forEach(t=>{const b=chip(t,false,()=>{const i=G[k].indexOf(t);if(i<0){G[k].push(t);G[o]=G[o].filter(x=>x!==t)}else G[k].splice(i,1);paint();put()});all.push(()=>b.classList.toggle('on',G[k].includes(t)));w.append(b)});return w};
   const yn=k=>{const w=el('div','w');[['Sim',true],['Não',false]].forEach(([t,v])=>{const b=chip(t,false,()=>{G[k]=G[k]===v?null:v;paint();put()});all.push(()=>b.classList.toggle('on',G[k]===v));w.append(b)});return w};
   p.append(el('div','lbl','Gostei'),words('g','g','r',GP),el('div','lbl','Não gostei'),words('r','r','g',GN),el('div','lbl','Valeu o tempo?'),yn('v'),el('div','lbl','Veria de novo?'),yn('d'));
-  if(!inLib(m.key)){const h=el('p','mu','As marcações são salvas quando você adicionar ou marcar como assistido.');h.style.cssText='font-size:12px;margin-top:6px';p.append(h)}
-  paint();box.append(top,p);return{box,G,keep}}
+  paint();box.append(top,p);return{box,top,G,keep}}
 /* "Vou gostar?": o Worker junta os dados do filme e o seu histórico e pede a análise ao Gemini */
 const VD={gostar:['ok','Boa chance de gostar'],tende_sim:['ok','Tende a gostar'],tende_nao:['no','Tende a não gostar'],odiar:['no','Alta chance de odiar, não perca seu tempo'],naosei:['','Ainda não sei: falta informação']};
 function gostoBlock(m,gb){const box=el('div'),b=el('button','btn','Vou gostar?'),res=el('div','res');box.style.marginTop='10px';b.style.cssText='width:100%;padding:8px 12px;font-size:12px;font-weight:600;opacity:.85';res.hidden=true;
@@ -559,7 +560,11 @@ function gostoBlock(m,gb){const box=el('div'),b=el('button','btn','Vou gostar?')
   const store=()=>{prevSet(m.key,gb.G.pv);gb.keep(inLib(m.key))};
   if(gb.G.pv&&!gb.G.pv.h)show(gb.G.pv);
   b.onclick=async()=>{const old=gb.G.pv;if(old&&res.hidden){delete old.h;show(old);store();return}b.disabled=true;b.textContent='Analisando…';try{if(!m.tmdb)await resolve(m);if(!m.tmdb)throw new Error('Não achei este filme no TMDB.');
-      const hist=lib.filter(x=>x.key!==m.key&&x.type!=='game'&&x.watched&&(x.rating!=null||x.gosto)).sort((a,c)=>c.added-a.added).slice(0,200).map(x=>{const g=x.gosto||{};return{t:x.title,y:x.year,n:x.rating,g:g.g,r:g.r,v:g.v,d:g.d}});
+      const tem=g=>!!g&&!!((g.g||[]).length||(g.r||[]).length||g.v!=null||g.d!=null),linha=(t,y,n,g={})=>({t,y,n,g:g.g,r:g.r,v:g.v,d:g.d});
+      /* primeiro o que tem marcação (dentro ou fora da lista), depois o que só tem nota */
+      const fora=Object.entries(NOTES).filter(([k,g])=>k.startsWith('gosto:')&&k!=='gosto:'+m.key&&!inLib(k.slice(6))&&tem(g)).map(([,g])=>linha(g.t,g.y,undefined,g));
+      const meus=lib.filter(x=>x.key!==m.key&&x.type!=='game'&&(tem(x.gosto)||x.watched&&x.rating!=null)).sort((a,c)=>tem(c.gosto)-tem(a.gosto)||c.added-a.added).map(x=>linha(x.title,x.year,x.rating,x.gosto));
+      const hist=[...fora,...meus].slice(0,200);
       const a=await wk('/gosto',{tmdb:m.tmdb,hist});gb.G.pv={...a,at:Date.now()};show(a);store();if(old)toast('Análise atualizada')}
     catch(e){toast(e.message==='net'?'Sem conexão agora.':e.message)}b.disabled=false;b.textContent='Vou gostar?'};
   box.append(b,res);return box}
@@ -613,7 +618,8 @@ function details(m0){const m=findLib(m0)||m0,isG=m.type==='game',it=inLib(m.key)
     if(adm&&ADM[it.key]){const ob2=el('button','btn','Pôster original');ob2.onclick=async()=>{try{await wk('/adminposter',{key:it.key,data:null});admSet(it.key,0,null);renderViews();toast('Pôster original restaurado para todos');closeSheet()}catch(e){toast('Sem conexão agora.')}};r2.append(ob2)}
     ed.append(el('div','lbl','Título'),r1,...(r2.children.length?[el('div','lbl','Pôster'),r2]:[]),f)}
   const dd=m.type==='movie'&&W&&TOK?dddBlock(m,()=>{paint();cN.classList.toggle('on',nud(m))}):null;
-  sheet(top,...ex,nota,...(gb?[gb.box]:[]),row,...(rcb?[rcb]:[]),...(vg?[vg]:[]),...(dd?[dd]:[]),eb,ed,noteBox(m))}
+  let nl=nota;if(gb&&m.type==='movie'){nl=el('div');nl.style.cssText='display:flex;align-items:center;gap:8px;margin-top:14px';nota.style.cssText='flex:1;min-width:0;padding-left:12px;padding-right:8px';nota.placeholder='Sua nota (0 a 10)';gb.top.style.cssText='flex:none';nl.append(nota,gb.top)}
+  sheet(top,...ex,nl,...(gb?[gb.box]:[]),row,...(rcb?[rcb]:[]),...(vg?[vg]:[]),...(dd?[dd]:[]),eb,ed,noteBox(m))}
 
 function thumbEl(d){const th=el('div','pc');th.style.background='linear-gradient(160deg,var(--c6),var(--c16) 70%)';if(d){const im=new Image();im.alt='';im.src='data:image/jpeg;base64,'+d;th.append(im);th.classList.add('img')}return th}
 const mkManual=(o,i)=>({key:'man:'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),type:o.game?'game':o.tv?'tv':'movie',title:o.title,year:o.year,minutes:o.game?0:o.minutes,genres:o.tv&&!o.game?['Série',...o.genres.filter(x=>x!=='Série')]:o.genres,nudity:o.nudity,overview:o.overview,imdb:o.imdb,rtc:o.rtc,rtp:o.rtp,watched:false,rating:null,progress:'',added:Date.now(),own:true,manual:true,...(o.tv&&o.seasons?{seasons:o.seasons}:{})});
